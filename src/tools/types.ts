@@ -1,5 +1,6 @@
 import type { PigmentoDocument } from '../core/document'
 import type { RGB } from '../core/paint'
+import type { FilterWorker } from '../app/filter-worker'
 import type { Viewport } from '../render/viewport'
 
 export interface ToolPointer {
@@ -45,6 +46,12 @@ export interface ToolContext {
   readCompositeAll(): Uint8ClampedArray
   /** Mensaje para la barra de estado. */
   status(msg: string): void
+  /** Elemento que contiene el lienzo (controles flotantes, como el editor de texto). */
+  host: HTMLElement | null
+  /** Cálculos pesados (deformar, filtrar) fuera del hilo principal. */
+  worker: FilterWorker
+  /** Píxeles de dispositivo por píxel CSS del lienzo. */
+  dpr: number
 }
 
 export interface Tool {

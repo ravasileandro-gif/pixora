@@ -45,7 +45,7 @@ export const composite = (page: Page, x: number, y: number) =>
   page.evaluate(([x, y]) => [...window.__pigmento.renderer!.compositor.readRegion({ x: x!, y: y!, w: 1, h: 1 })], [x, y])
 
 export const layerPixel = (page: Page, x: number, y: number) =>
-  page.evaluate(([x, y]) => window.__pigmento.doc.activeLayer!.pixels.getPixel(x!, y!), [x, y])
+  page.evaluate(([x, y]) => (window.__pigmento.doc.activeLayer as import('../src/core/document').RasterLayer).pixels.getPixel(x!, y!), [x, y])
 
 export const historyLabels = (page: Page) => page.evaluate(() => window.__pigmento.doc.history.stack.slice(0, window.__pigmento.doc.history.index).map(c => c.label))
 

@@ -63,3 +63,35 @@ Problemas encontrados al medir y corregidos: la caché de GPU no respetaba el pr
 (1365 MiB) y el autoguardado en el hilo principal metía pausas de hasta 2,3 s durante el trazo.
 
 **Pendiente / límites conocidos:** ver PENDIENTES.md.
+
+## Fase 2 — Edición real ✅ (2026-12-05)
+
+**Funciona** (cada herramienta y función con test de flujo y deshacer, en Edge, Chrome y Firefox):
+
+- **Capas en árbol**: grupos (paso a través o aislados, plegables, arrastrar adentro/afuera), Ctrl+G / Ctrl+Mayús+G.
+- **Máscaras de capa**: mostrar todo, ocultar todo, desde la selección; pintar/rellenar/degradar/filtrar sobre la
+  máscara (en gris); activar/desactivar (Mayús+clic); aplicar; eliminar. Mover lleva la máscara con la capa.
+- **Máscaras de recorte** (Ctrl+Alt+G), incluidas capas de ajuste recortadas.
+- **Modos de fusión**: los 27 (desde la Fase 1), también en grupos y ajustes.
+- **Capas de ajuste** con panel de propiedades: brillo/contraste, niveles (por canal), curvas (editor propio, por
+  canal), tono/saturación, equilibrio de color (sombras/medios/iluminaciones, conservar luminosidad). Verificadas
+  contra la referencia en CPU (error ≤ 2 niveles).
+- **Selección**: varita mágica, selección rápida (parcial, ver PENDIENTES), lazo poligonal, invertir (Ctrl+Mayús+I),
+  expandir, contraer (transformada de distancia exacta), calar (Mayús+F6).
+- **Transformación libre** (Ctrl+T): escalar (Mayús = proporción), rotar (Mayús = de a 15°), sesgar, distorsionar,
+  perspectiva; vista previa en malla, resultado bilineal en un worker; con selección transforma solo eso.
+- **Filtros** en un Web Worker con vista previa en vivo: desenfoque gaussiano, de movimiento, enfocar (máscara de
+  enfoque), ruido, pixelar. Respetan la selección y funcionan sobre máscaras.
+- **Degradado** lineal y radial (frontal→fondo, frontal→transparente, invertir, Mayús = 45°).
+- **Texto**: capas de texto editables (fuente, tamaño, negrita, cursiva, alineación, varias líneas); rasterizar.
+- Proyecto `.pigmento` v2 (lee v1) con todo lo anterior.
+
+**Verificado:** lint, typecheck, 27 unitarios, build, e2e: 45 en Edge, 45 en Chrome, 45 en Firefox (135 en total).
+Capturas: `docs/capturas/fase-2-*.png`.
+
+**Rendimiento** (mismo caso que la Fase 1, compositor nuevo con árbol): pincel p50 6,9 · p95 7,0–7,1 ms; pincel
+300 px p95 7,1 ms (un pico aislado de 2,4 s en 1 de 2 corridas, sin reproducir); deshacer 22 ms; zoom/paneo
+p95 7,0 ms; abrir 1,9–2,1 s.
+
+Ajustes técnicos: acumuladores en float32 (antes float16: «Luz intensa» llegaba a 6,8 niveles de error);
+bug corregido: la LUT de los ajustes se enlazaba en la unidad de textura del acumulador.

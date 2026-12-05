@@ -17,7 +17,7 @@ test('nuevo documento desde el diálogo', async ({ page }) => {
 
 test('capas: crear, duplicar, reordenar, ocultar, opacidad, borrar; todo con deshacer', async ({ page }) => {
   await start(page)
-  await page.getByRole('button', { name: 'Nueva capa' }).click()
+  await page.getByLabel('Nueva capa', { exact: true }).click()
   await page.evaluate(() => window.__pigmento.setFg([255, 0, 0]))
   await page.keyboard.press('Alt+Backspace')
   expect(await composite(page, 5, 5)).toEqual([255, 0, 0, 255])
@@ -42,7 +42,7 @@ test('capas: crear, duplicar, reordenar, ocultar, opacidad, borrar; todo con des
 
 test('renombrar capa con doble clic', async ({ page }) => {
   await start(page)
-  await page.getByRole('listbox', { name: 'Lista de capas' }).getByText('Fondo').dblclick()
+  await page.getByRole('tree', { name: 'Lista de capas' }).getByText('Fondo').dblclick()
   await page.getByRole('textbox', { name: 'Nombre de capa' }).fill('Cielo')
   await page.keyboard.press('Enter')
   expect(await page.evaluate(() => window.__pigmento.doc.layers[0]!.name)).toBe('Cielo')
@@ -56,7 +56,7 @@ test('los 27 modos de fusión del shader coinciden con la referencia en CPU', as
   const results = await page.evaluate(async (modes) => {
     const ed = window.__pigmento
     const out: Record<string, number[][]> = {}
-    const base = ed.doc.layers[0]!
+    const base = ed.doc.layers[0]! as import('../src/core/document').RasterLayer
     const mk = (f: (x: number) => number[]) => { const d = new Uint8ClampedArray(256 * 4); for (let x = 0; x < 256; x++) d.set(f(x), x * 4); return d }
     const bottom = mk(x => [x, 255 - x, (x * 7) % 256, 255])
     const top = mk(x => [(x * 3) % 256, x, 200 - (x % 200), 128 + (x % 128)])
@@ -118,7 +118,7 @@ test('abrir PNG, exportar PNG/JPEG/WebP', async ({ page, browserName }) => {
 
 test('guardar proyecto y reabrirlo conserva capas, modos y selección', async ({ page }) => {
   await start(page)
-  await page.getByRole('button', { name: 'Nueva capa' }).click()
+  await page.getByLabel('Nueva capa', { exact: true }).click()
   await page.evaluate(() => {
     const ed = window.__pigmento
     ed.setFg([0, 0, 200]); ed.fill('fg')
@@ -146,7 +146,7 @@ test('un archivo .pigmento dañado se rechaza con un mensaje claro', async ({ pa
 
 test('autoguardado: tras recargar ofrece recuperar el trabajo', async ({ page }) => {
   await start(page)
-  await page.getByRole('button', { name: 'Nueva capa' }).click()
+  await page.getByLabel('Nueva capa', { exact: true }).click()
   await page.evaluate(() => { window.__pigmento.setFg([9, 99, 199]); window.__pigmento.fill('fg') })
   await expect(page.getByRole('contentinfo')).toContainText('Autoguardado', { timeout: 10_000 })
   await page.reload()
@@ -159,7 +159,7 @@ test('autoguardado: tras recargar ofrece recuperar el trabajo', async ({ page })
 test('atajos de herramientas y colores', async ({ page }) => {
   await start(page)
   const cur = () => page.evaluate(() => window.__pigmento.toolId)
-  for (const [k, id] of [['v', 'move'], ['m', 'marquee-rect'], ['Shift+M', 'marquee-ellipse'], ['l', 'lasso'], ['c', 'crop'], ['i', 'eyedropper'], ['b', 'brush'], ['Shift+B', 'pencil'], ['e', 'eraser'], ['g', 'bucket'], ['h', 'hand'], ['z', 'zoom']] as const) {
+  for (const [k, id] of [['v', 'move'], ['m', 'marquee-rect'], ['Shift+M', 'marquee-ellipse'], ['l', 'lasso'], ['Shift+L', 'polygon-lasso'], ['c', 'crop'], ['i', 'eyedropper'], ['b', 'brush'], ['Shift+B', 'pencil'], ['e', 'eraser'], ['g', 'gradient'], ['Shift+G', 'bucket'], ['w', 'quick-selection'], ['Shift+W', 'magic-wand'], ['t', 'text'], ['h', 'hand'], ['z', 'zoom']] as const) {
     await page.keyboard.press(k)
     expect(await cur(), k).toBe(id)
   }

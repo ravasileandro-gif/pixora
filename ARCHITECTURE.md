@@ -188,3 +188,27 @@ se ataca con el compuesto progresivo. Estos números se vuelven a medir con el m
 - **Redondeo**: `Uint8ClampedArray` ya redondea (al par) al asignar; sumar 0,5 corría los valores un nivel.
 - **Mezcla definida** usa umbral `b + s ≥ 1 − 0,5/255` en CPU y GPU: en 8 bits `b + s = 1` es común y la GPU no lo
   da exacto.
+
+## Ajustes al implementar (Fase 2)
+
+- **Árbol de capas** (`core/document.ts`): `RasterLayer | GroupLayer | AdjustmentLayer`; las capas de texto son
+  `RasterLayer` con `text` (los píxeles se rasterizan con canvas 2D en `tools/text.ts`). `doc.editTarget` elige si
+  las herramientas editan los píxeles o la máscara.
+- **`TiledSurface.fill`**: valor de los tiles ausentes. Las máscaras de capa usan 255 («mostrar todo» no ocupa
+  memoria); «ocultar todo» es fill 0.
+- **Compositor recursivo por tile** (`render/compositor.ts`): `renderList` recorre la lista; una capa no recortada
+  seguida de recortadas forma un grupo de recorte que se compone aparte (base en normal, recortadas con
+  `uKeepAlpha`) y después con el modo y la opacidad de la base. Grupos aislados: acumulador propio. Paso a través:
+  los hijos sobre el acumulador y, si hay opacidad o máscara, mezcla premultiplicada antes/después (`LERP_FS`).
+  Ajustes: pasada `ADJUST_FS` sobre una copia del acumulador, compuesta con modo/opacidad/máscara de la capa.
+  Pool de acumuladores RGBA32F. La pasada final copia al compuesto (premultiplicado) o a la textura de lectura.
+- **Ajustes** (`core/adjust.ts`): brillo/contraste, niveles y curvas → LUT 256×1 por canal (textura); curvas con
+  interpolación monótona Fritsch–Carlson (sin sobrepasos); tono/saturación y equilibrio de color en el shader.
+- **Filtros** (`filters/`): puros, en un worker (`app/filter-worker.ts` es el cliente, buffers transferidos).
+  Gaussiano = 3 cajas (Kovesi), O(n) para cualquier radio, en alfa premultiplicado. Vista previa: se aplica al
+  documento con un `TileRecorder` sin registrar; cada cambio revierte y reaplica; Aplicar registra el diff.
+- **Selección**: expandir/contraer con transformada de distancia euclídea exacta (Felzenszwalb, O(n)) y borde
+  suavizado; calar = desenfoque gaussiano de la máscara.
+- **Transformación libre** (`core/transform.ts`, `tools/transform.ts`): homografía rectángulo→cuadrilátero
+  (Heckbert); remuestreo bilineal premultiplicado en el worker; vista previa con malla de 8×8×2 triángulos afines
+  en el overlay 2D.

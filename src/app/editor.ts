@@ -2,7 +2,7 @@
 // useSyncExternalStore (subscribe + version) y llama a estos métodos.
 
 import { ADJUSTMENT_LABELS, defaultAdjustment, type Adjustment, type AdjustmentType } from '../core/adjust'
-import { addLayer, commitPixels, deleteLayer, duplicateLayer, groupLayer, maskFromSelection, moveLayer, moveLayerTo, replaceSurfaces, revertPixels, setActiveLayer, setAdjustment, setLayerMask, setLayerProps, setSelection, ungroup } from '../core/commands'
+import { addLayer, commitPixels, deleteLayer, duplicateLayer, groupLayer, maskFromSelection, rasterizeTextLayer, moveLayer, moveLayerTo, replaceSurfaces, revertPixels, setActiveLayer, setAdjustment, setLayerMask, setLayerProps, setSelection, ungroup } from '../core/commands'
 import { PigmentoDocument, newAdjustmentLayer, newGroup, newRasterLayer, type DocChange, type EditTarget } from '../core/document'
 import { fillMasked, type RGB } from '../core/paint'
 import { contentBounds, fullMask, invertSelection, isEmptyMask, maskFromBuffer } from '../core/selection'
@@ -15,6 +15,7 @@ import { loadProject, saveProject } from '../io/project'
 import { Renderer } from '../render/renderer'
 import { Viewport } from '../render/viewport'
 import { TOOLS } from '../tools'
+import { beginTransform } from '../tools/transform'
 import type { OptionValue, Tool, ToolContext, ToolPointer } from '../tools/types'
 
 export type BackgroundFill = 'white' | 'transparent' | 'background'
@@ -193,6 +194,7 @@ export class Editor {
   ungroupActive() { const l = this.doc.activeLayer; if (l?.kind === 'group') ungroup(this.doc, l.id) }
   setLayer(id: string, props: Parameters<typeof setLayerProps>[2], label?: string) { setLayerProps(this.doc, id, props, label) }
   selectLayer(id: string, target: EditTarget = 'pixels') { setActiveLayer(this.doc, id, target) }
+  rasterizeText() { const l = this.doc.activeLayer; if (l) rasterizeTextLayer(this.doc, l.id) }
   toggleClip() {
     const l = this.doc.activeLayer
     if (l) this.setLayer(l.id, { clipped: !l.clipped }, l.clipped ? 'Soltar máscara de recorte' : 'Crear máscara de recorte')
@@ -311,6 +313,13 @@ export class Editor {
     if (s) revertPixels(this.doc, s.rec)
   }
 
+  /** Ctrl+T: herramienta de transformación sobre la capa activa (o lo seleccionado). */
+  async freeTransform() {
+    this.setTool('transform')
+    await beginTransform(this.ctx())
+    this.bump()
+  }
+
   zoomStep(dir: 1 | -1) {
     const v = this.renderer?.view
     if (!v) return
@@ -336,6 +345,9 @@ export class Editor {
       readComposite: (x, y) => [...this.renderer!.compositor.readRegion({ x, y, w: 1, h: 1 })],
       readCompositeAll: () => this.renderer!.compositor.readRegion(this.doc.bounds),
       status: m => this.status(m),
+      host: this.host,
+      worker: this.filters,
+      dpr: this.renderer && this.overlay ? this.renderer.view.width / Math.max(1, this.overlay.getBoundingClientRect().width) : 1,
     }
   }
 

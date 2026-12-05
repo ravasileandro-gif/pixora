@@ -170,13 +170,15 @@ export class Compositor {
 
   /** Copia del acumulador con el ajuste aplicado (no libera `src`). */
   private adjustPass(src: WebGLTexture, id: string, a: Adjustment): WebGLTexture {
+    // La LUT se sube antes de enlazar las unidades: lutTex() usa la unidad activa
+    const lut = isLutAdjustment(a) ? this.lutTex(id, a) : null
     const gl = this.gl, out = this.acquire(false), p = this.adjust.use()
     this.target(out)
     this.bind(0, src)
     gl.uniform1i(p.u('uSrc'), 0)
     gl.uniform4f(p.u('uRect'), -1, -1, 2, 2)
-    if (isLutAdjustment(a)) {
-      this.bind(1, this.lutTex(id, a))
+    if (lut) {
+      this.bind(1, lut)
       gl.uniform1i(p.u('uLut'), 1)
       gl.uniform1i(p.u('uType'), 0)
     } else if (a.type === 'hueSaturation') {

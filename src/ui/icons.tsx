@@ -20,6 +20,17 @@ const P: Record<string, string> = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
+  wand: 'M4 20L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M9 5l1 2M19 15l-2-1M16.5 11.5l1.5 1.5',
+  quick: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6',
+  polygon: 'M5 18L4 7l8-3 8 6-4 9zM5 18l-1 3',
+  gradient: 'M4 4h16v16H4zM8 4v16M12 4v16M16 4v16',
+  text: 'M5 6V4h14v2M12 4v16M9 20h6',
+  transform: 'M6 6h12v12H6zM4 4h4v4H4zM16 4h4v4h-4zM16 16h4v4h-4zM4 16h4v4H4z',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  adjust: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18',
+  mask: 'M4 4h16v16H4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  clip: 'M7 4v10l5 5M17 4v10',
+  chevron: 'M9 6l6 6-6 6',
   swap: 'M7 4L4 7l3 3M4 7h11a5 5 0 0 1 5 5M17 20l3-3-3-3M20 17H9a5 5 0 0 1-5-5',
 }
 

@@ -321,3 +321,12 @@ export function revertPixels(doc: PigmentoDocument, rec: TileRecorder) {
   rec.entries.clear()
   doc.emit({ tiles, selection })
 }
+
+/** Convierte una capa de texto en una capa de píxeles común (deja de ser editable como texto). */
+export function rasterizeTextLayer(doc: PigmentoDocument, id: string) {
+  const layer = doc.layerById(id)
+  if (!layer || layer.kind !== 'raster' || !layer.text) return
+  const spec = layer.text
+  doc.history.run(command('Rasterizar texto', d => { delete layer.text; d.emit({ structure: true }) },
+    d => { layer.text = spec; d.emit({ structure: true }) }))
+}

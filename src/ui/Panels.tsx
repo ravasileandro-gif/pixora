@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { BLEND_MODES, type BlendMode } from '../core/blend'
+import type { Layer } from '../core/document'
 import { Icon } from './icons'
 import { fromHex, toHex, useEditor } from './store'
 
@@ -10,7 +11,7 @@ export function Toolbar() {
   return (
     <nav aria-label="Herramientas" className="flex w-11 flex-col items-center gap-0.5 border-r border-black/40 bg-[#25272d] py-2">
       {ed.tools.map(t => (
-        <button key={t.id} type="button" title={`${t.label} (${t.shortcut.toUpperCase()})`} aria-label={t.label} aria-pressed={ed.toolId === t.id}
+        <button key={t.id} type="button" title={t.shortcut ? `${t.label} (${t.shortcut.toUpperCase()})` : t.label} aria-label={t.label} aria-pressed={ed.toolId === t.id}
           onClick={() => ed.setTool(t.id)}
           className={`${btn} h-8 w-8 ${ed.toolId === t.id ? 'bg-[#e0533d]/25 text-white ring-1 ring-[#e0533d]/70' : ''}`}>
           <Icon name={t.icon} />
@@ -83,7 +84,7 @@ export function OptionsBar() {
   )
 }
 
-function Panel({ title, children, grow }: { title: string; children: ReactNode; grow?: boolean }) {
+export function Panel({ title, children, grow }: { title: string; children: ReactNode; grow?: boolean }) {
   return (
     <section aria-label={title} className={`flex min-h-0 flex-col border-b border-black/40 ${grow ? 'flex-1' : ''}`}>
       <h2 className="bg-[#2b2d33] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">{title}</h2>
@@ -98,6 +99,23 @@ export function LayersPanel() {
   const active = doc.activeLayer
   const [editing, setEditing] = useState<string | null>(null)
   const [drag, setDrag] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<{ id: string; where: 'above' | 'below' | 'inside' } | null>(null)
+
+  const rows: { l: Layer; depth: number }[] = []
+  const walk = (list: Layer[], depth: number) => {
+    for (const l of [...list].reverse()) { // arriba en la lista = arriba en la pila
+      rows.push({ l, depth })
+      if (l.kind === 'group' && l.expanded) walk(l.children, depth + 1)
+    }
+  }
+  walk(doc.layers, 0)
+
+  const zone = (e: React.DragEvent, l: Layer): 'above' | 'below' | 'inside' => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), t = (e.clientY - r.top) / r.height
+    if (l.kind === 'group' && t > 0.3 && t < 0.7) return 'inside'
+    return t < 0.5 ? 'above' : 'below'
+  }
+
   return (
     <Panel title="Capas" grow>
       {active && (
@@ -112,35 +130,67 @@ export function LayersPanel() {
               onChange={e => ed.setLayer(active.id, { opacity: Number(e.target.value) / 100 }, 'Opacidad de capa')} className="flex-1 accent-[#e0533d]" />
             <span className="w-9 text-right">{Math.round(active.opacity * 100)} %</span>
           </label>
+          {active.kind === 'group' && (
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={active.passThrough} onChange={e => ed.setLayer(active.id, { passThrough: e.target.checked }, 'Paso a través')} className="accent-[#e0533d]" />
+              Paso a través
+            </label>
+          )}
         </div>
       )}
-      <ul role="listbox" aria-label="Lista de capas" className="min-h-0 flex-1 overflow-y-auto">
-        {[...doc.layers].reverse().map(l => (
-          <li key={l.id} role="option" aria-selected={l.id === doc.activeLayerId} draggable
-            onDragStart={() => setDrag(l.id)} onDragOver={e => e.preventDefault()}
-            onDrop={() => { if (drag && drag !== l.id) ed.moveLayer(drag, doc.indexOf(l.id)); setDrag(null) }}
-            onClick={() => ed.selectLayer(l.id)}
-            className={`flex h-9 cursor-default items-center gap-2 border-b border-black/20 px-2 ${l.id === doc.activeLayerId ? 'bg-[#e0533d]/20' : 'hover:bg-white/5'}`}>
-            <button type="button" aria-label={l.visible ? 'Ocultar capa' : 'Mostrar capa'} onClick={e => { e.stopPropagation(); ed.setLayer(l.id, { visible: !l.visible }, l.visible ? 'Ocultar capa' : 'Mostrar capa') }}
-              className={`${btn} h-6 w-6`}><Icon name={l.visible ? 'eye' : 'eyeOff'} size={15} /></button>
-            {editing === l.id ? (
-              <input autoFocus aria-label="Nombre de capa" defaultValue={l.name} className="min-w-0 flex-1 rounded bg-black/40 px-1"
-                onBlur={e => { setEditing(null); if (e.target.value.trim() && e.target.value !== l.name) ed.setLayer(l.id, { name: e.target.value.trim() }, 'Renombrar capa') }}
-                onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(null) }} />
-            ) : (
-              <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setEditing(l.id)}>{l.name}</span>
-            )}
-            <button type="button" aria-label={l.locked ? 'Desbloquear capa' : 'Bloquear capa'} onClick={e => { e.stopPropagation(); ed.setLayer(l.id, { locked: !l.locked }, l.locked ? 'Desbloquear capa' : 'Bloquear capa') }}
-              className={`${btn} h-6 w-6 ${l.locked ? 'text-white' : 'opacity-40'}`}><Icon name="lock" size={14} /></button>
-          </li>
-        ))}
+      <ul role="tree" aria-label="Lista de capas" className="min-h-0 flex-1 overflow-y-auto">
+        {rows.map(({ l, depth }) => {
+          const sel = l.id === doc.activeLayerId
+          const dz = dropAt?.id === l.id ? dropAt.where : null
+          return (
+            <li key={l.id} role="treeitem" aria-selected={sel} aria-expanded={l.kind === 'group' ? l.expanded : undefined} aria-label={l.name} draggable
+              onDragStart={() => setDrag(l.id)} onDragEnd={() => { setDrag(null); setDropAt(null) }}
+              onDragOver={e => { e.preventDefault(); if (drag && drag !== l.id) setDropAt({ id: l.id, where: zone(e, l) }) }}
+              onDrop={e => { if (drag && drag !== l.id) ed.dropLayer(drag, l.id, zone(e, l)); setDrag(null); setDropAt(null) }}
+              onClick={() => ed.selectLayer(l.id, sel ? doc.editTarget : 'pixels')}
+              style={{ paddingLeft: 8 + depth * 14 }}
+              className={`flex h-9 cursor-default items-center gap-1.5 border-b border-black/20 pr-2 ${sel ? 'bg-[#e0533d]/20' : 'hover:bg-white/5'} ${dz === 'above' ? 'border-t-2 border-t-[#e0533d]' : ''} ${dz === 'below' ? 'border-b-2 border-b-[#e0533d]' : ''} ${dz === 'inside' ? 'ring-1 ring-inset ring-[#e0533d]' : ''}`}>
+              <button type="button" aria-label={l.visible ? 'Ocultar capa' : 'Mostrar capa'} onClick={e => { e.stopPropagation(); ed.setLayer(l.id, { visible: !l.visible }, l.visible ? 'Ocultar capa' : 'Mostrar capa') }}
+                className={`${btn} h-6 w-6 shrink-0`}><Icon name={l.visible ? 'eye' : 'eyeOff'} size={15} /></button>
+              {l.kind === 'group' ? (
+                <button type="button" aria-label={l.expanded ? 'Plegar grupo' : 'Desplegar grupo'} onClick={e => { e.stopPropagation(); ed.setLayer(l.id, { expanded: !l.expanded }, 'Plegar grupo') }}
+                  className={`${btn} h-5 w-5 shrink-0 transition-transform ${l.expanded ? 'rotate-90' : ''}`}><Icon name="chevron" size={12} /></button>
+              ) : null}
+              {l.clipped && <span title="Máscara de recorte" className="shrink-0 text-neutral-400"><Icon name="clip" size={13} /></span>}
+              <span className={`shrink-0 ${sel && doc.editTarget === 'pixels' ? 'text-white' : 'text-neutral-400'}`}>
+                <Icon name={l.kind === 'group' ? 'folder' : l.kind === 'adjustment' ? 'adjust' : l.text ? 'text' : 'marquee'} size={15} />
+              </span>
+              {editing === l.id ? (
+                <input autoFocus aria-label="Nombre de capa" defaultValue={l.name} className="min-w-0 flex-1 rounded bg-black/40 px-1"
+                  onClick={e => e.stopPropagation()}
+                  onBlur={e => { setEditing(null); if (e.target.value.trim() && e.target.value !== l.name) ed.setLayer(l.id, { name: e.target.value.trim() }, 'Renombrar capa') }}
+                  onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(null) }} />
+              ) : (
+                <span className={`min-w-0 flex-1 truncate ${l.visible ? '' : 'text-neutral-500'}`} onDoubleClick={() => setEditing(l.id)}>{l.name}</span>
+              )}
+              {l.mask && (
+                <button type="button" aria-label="Editar máscara de capa" aria-pressed={sel && doc.editTarget === 'mask'}
+                  title={l.maskEnabled ? 'Máscara (clic: editar; Mayús+clic: desactivar)' : 'Máscara desactivada (Mayús+clic: activar)'}
+                  onClick={e => { e.stopPropagation(); if (e.shiftKey) ed.setLayer(l.id, { maskEnabled: !l.maskEnabled }, l.maskEnabled ? 'Desactivar máscara' : 'Activar máscara'); else ed.selectLayer(l.id, 'mask') }}
+                  className={`relative grid h-6 w-6 shrink-0 place-items-center rounded border ${sel && doc.editTarget === 'mask' ? 'border-white' : 'border-white/20'} ${l.mask.fill ? 'bg-white' : 'bg-black'}`}>
+                  <Icon name="mask" size={13} />
+                  {!l.maskEnabled && <span className="absolute inset-0 grid place-items-center text-base font-bold text-[#e0533d]">×</span>}
+                </button>
+              )}
+              <button type="button" aria-label={l.locked ? 'Desbloquear capa' : 'Bloquear capa'} onClick={e => { e.stopPropagation(); ed.setLayer(l.id, { locked: !l.locked }, l.locked ? 'Desbloquear capa' : 'Bloquear capa') }}
+                className={`${btn} h-6 w-6 shrink-0 ${l.locked ? 'text-white' : 'opacity-30'}`}><Icon name="lock" size={14} /></button>
+            </li>
+          )
+        })}
       </ul>
       <div className="flex justify-end gap-1 border-t border-black/30 px-2 py-1">
-        <button type="button" title="Subir capa" aria-label="Subir capa" disabled={!active || doc.indexOf(active.id) === doc.layers.length - 1} onClick={() => active && ed.moveLayer(active.id, doc.indexOf(active.id) + 1)} className={`${btn} h-7 w-7`}><Icon name="up" size={16} /></button>
+        <button type="button" title="Subir capa" aria-label="Subir capa" disabled={!active} onClick={() => active && ed.moveLayer(active.id, doc.indexOf(active.id) + 1)} className={`${btn} h-7 w-7`}><Icon name="up" size={16} /></button>
         <button type="button" title="Bajar capa" aria-label="Bajar capa" disabled={!active || doc.indexOf(active.id) === 0} onClick={() => active && ed.moveLayer(active.id, doc.indexOf(active.id) - 1)} className={`${btn} h-7 w-7`}><Icon name="down" size={16} /></button>
+        <button type="button" title="Agregar máscara de capa" aria-label="Agregar máscara de capa" disabled={!active || !!active.mask} onClick={() => ed.addMask(doc.selection ? 'selection' : 'reveal')} className={`${btn} h-7 w-7`}><Icon name="mask" size={16} /></button>
+        <button type="button" title="Nuevo grupo" aria-label="Nuevo grupo" onClick={() => ed.newGroup()} className={`${btn} h-7 w-7`}><Icon name="folder" size={16} /></button>
         <button type="button" title="Nueva capa" aria-label="Nueva capa" onClick={() => ed.newLayer()} className={`${btn} h-7 w-7`}><Icon name="plus" size={16} /></button>
         <button type="button" title="Duplicar capa" aria-label="Duplicar capa" disabled={!active} onClick={() => ed.duplicateLayer()} className={`${btn} h-7 w-7`}><Icon name="copy" size={16} /></button>
-        <button type="button" title="Eliminar capa" aria-label="Eliminar capa" disabled={doc.layers.length < 2} onClick={() => ed.deleteLayer()} className={`${btn} h-7 w-7`}><Icon name="trash" size={16} /></button>
+        <button type="button" title="Eliminar capa" aria-label="Eliminar capa" disabled={doc.allLayers().length < 2} onClick={() => ed.deleteLayer()} className={`${btn} h-7 w-7`}><Icon name="trash" size={16} /></button>
       </div>
     </Panel>
   )

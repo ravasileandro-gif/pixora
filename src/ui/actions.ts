@@ -1,7 +1,11 @@
 import type { Editor } from '../app/editor'
+import { ADJUSTMENT_LABELS, type AdjustmentType } from '../core/adjust'
+import { FILTERS, type FilterName } from '../filters'
+
+export type DialogReq = 'new' | 'export' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
 
 export interface UiApi {
-  openDialog(d: 'new' | 'export'): void
+  openDialog(d: DialogReq): void
   pickFile(kind: 'open' | 'layer'): void
   saveProject(): void
 }
@@ -36,13 +40,28 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('fill-fg', 'Rellenar con color frontal', ['Alt+Backspace'], e => e.fill('fg')),
       a('fill-bg', 'Rellenar con color de fondo', ['Ctrl+Backspace'], e => e.fill('bg')),
       a('clear', 'Borrar selección', ['Delete'], e => e.clearSelected(), e => !!e.doc.selection),
+      '-',
+      a('transform', 'Transformación libre', ['Ctrl+T'], e => { void e.freeTransform() }, e => e.doc.activeLayer?.kind === 'raster'),
     ],
   },
   {
     label: 'Capa', items: [
       a('layer-new', 'Nueva capa', ['Ctrl+Shift+N'], e => e.newLayer()),
       a('layer-dup', 'Duplicar capa', ['Ctrl+J'], e => e.duplicateLayer()),
-      a('layer-del', 'Eliminar capa', undefined, e => e.deleteLayer(), e => e.doc.layers.length > 1),
+      a('layer-del', 'Eliminar capa', undefined, e => e.deleteLayer(), e => e.doc.allLayers().length > 1),
+      a('group-new', 'Nuevo grupo', undefined, e => e.newGroup()),
+      a('group', 'Agrupar capa', ['Ctrl+G'], e => e.groupActive(), e => !!e.doc.activeLayer),
+      a('ungroup', 'Desagrupar', ['Ctrl+Shift+G'], e => e.ungroupActive(), e => e.doc.activeLayer?.kind === 'group'),
+      a('rasterize', 'Rasterizar texto', undefined, e => e.rasterizeText(), e => e.doc.activeLayer?.kind === 'raster' && !!e.doc.activeLayer.text),
+      a('clip', 'Crear/soltar máscara de recorte', ['Ctrl+Alt+G'], e => e.toggleClip(), e => !!e.doc.activeLayer),
+      '-',
+      a('mask-reveal', 'Máscara: mostrar todo', undefined, e => e.addMask('reveal'), e => !!e.doc.activeLayer && !e.doc.activeLayer.mask),
+      a('mask-hide', 'Máscara: ocultar todo', undefined, e => e.addMask('hide'), e => !!e.doc.activeLayer && !e.doc.activeLayer.mask),
+      a('mask-sel', 'Máscara desde la selección', undefined, e => e.addMask('selection'), e => !!e.doc.selection && !!e.doc.activeLayer && !e.doc.activeLayer.mask),
+      a('mask-apply', 'Aplicar máscara', undefined, e => e.applyMask(), e => e.doc.activeLayer?.kind === 'raster' && !!e.doc.activeLayer.mask),
+      a('mask-del', 'Eliminar máscara', undefined, e => e.deleteMask(), e => !!e.doc.activeLayer?.mask),
+      '-',
+      ...(Object.keys(ADJUSTMENT_LABELS) as AdjustmentType[]).map(t => a('adj-' + t, 'Ajuste: ' + ADJUSTMENT_LABELS[t], undefined, e => e.newAdjustment(t))),
       '-',
       a('layer-up', 'Subir capa', ['Ctrl+]'], e => { const id = e.doc.activeLayerId; if (id) e.moveLayer(id, e.doc.indexOf(id) + 1) }),
       a('layer-down', 'Bajar capa', ['Ctrl+['], e => { const id = e.doc.activeLayerId; if (id) e.moveLayer(id, e.doc.indexOf(id) - 1) }),
@@ -52,7 +71,15 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
     label: 'Selección', items: [
       a('select-all', 'Todo', ['Ctrl+A'], e => e.selectAll()),
       a('deselect', 'Deseleccionar', ['Ctrl+D'], e => e.deselect(), e => !!e.doc.selection),
+      a('invert', 'Invertir', ['Ctrl+Shift+I'], e => e.invertSelection(), e => !!e.doc.selection),
+      '-',
+      a('expand', 'Expandir…', undefined, (_e, ui) => ui.openDialog({ modify: 'expand' }), e => !!e.doc.selection),
+      a('contract', 'Contraer…', undefined, (_e, ui) => ui.openDialog({ modify: 'contract' }), e => !!e.doc.selection),
+      a('feather', 'Calar…', ['Shift+F6'], (_e, ui) => ui.openDialog({ modify: 'feather' }), e => !!e.doc.selection),
     ],
+  },
+  {
+    label: 'Filtro', items: (Object.keys(FILTERS) as FilterName[]).map(n => a('filter-' + n, FILTERS[n].label + '…', undefined, (_e, ui) => ui.openDialog({ filter: n }), e => e.canFilter())),
   },
   {
     label: 'Vista', items: [

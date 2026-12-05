@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BackgroundFill, Editor } from '../app/editor'
 import { Autosave } from '../io/autosave'
 import type { ExportType } from '../io/image'
-import { MENUS, type UiApi } from './actions'
+import { FILTERS, type FilterName } from '../filters'
+import { MENUS, type DialogReq, type UiApi } from './actions'
+import { PropertiesPanel } from './Properties'
 import { HistoryPanel, LayersPanel, OptionsBar, StatusBar, Toolbar } from './Panels'
 import { installShortcuts } from './shortcuts'
 import { EditorContext, downloadBlob, useEditor } from './store'
 
-type DialogName = 'new' | 'export' | 'recover' | null
+type DialogName = DialogReq | 'recover' | null
 
 export function App({ editor }: { editor: Editor }) {
   return (
@@ -60,6 +62,7 @@ function Shell() {
         <Toolbar />
         <main ref={host} className="relative min-w-0 flex-1 overflow-hidden bg-[#1c1d22]" aria-label="Lienzo" />
         <aside className="flex w-64 flex-col border-l border-black/40 bg-[#25272d]">
+          <PropertiesPanel />
           <LayersPanel />
           <HistoryPanel />
         </aside>
@@ -70,6 +73,8 @@ function Shell() {
       {dialog === 'new' && <NewDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
       {dialog === 'recover' && recoverDate && <RecoverDialog date={recoverDate} onClose={() => setDialog(null)} />}
+      {typeof dialog === 'object' && dialog && 'filter' in dialog && <FilterDialog name={dialog.filter} onClose={() => setDialog(null)} />}
+      {typeof dialog === 'object' && dialog && 'modify' in dialog && <ModifyDialog kind={dialog.modify} onClose={() => setDialog(null)} />}
     </div>
   )
 }
@@ -201,6 +206,64 @@ function RecoverDialog({ date, onClose }: { date: Date; onClose: () => void }) {
           try { ed.setDocument(await Autosave.restore(), 'Recuperado'); onClose() } catch (e) { setErr('No se pudo recuperar: ' + (e as Error).message) }
         }}>Recuperar</button>
       </div>
+    </Dialog>
+  )
+}
+
+function FilterDialog({ name, onClose }: { name: FilterName; onClose: () => void }) {
+  const ed = useEditor()
+  const def = FILTERS[name]
+  const [params, setParams] = useState<Record<string, unknown>>(() => ({ ...def.defaults, seed: Math.floor(Math.random() * 1e9) }))
+  const [preview, setPreview] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const timer = useRef(0)
+  // Vista previa en el documento, con un respiro de 150 ms entre cambios
+  useEffect(() => {
+    clearTimeout(timer.current)
+    if (!preview) { ed.cancelFilter(); return }
+    timer.current = window.setTimeout(() => {
+      setBusy(true)
+      ed.previewFilter(name, params).then(() => setErr('')).catch(e => setErr((e as Error).message)).finally(() => setBusy(false))
+    }, 150)
+  }, [ed, name, params, preview])
+  const close = (ok: boolean) => {
+    clearTimeout(timer.current)
+    if (ok) ed.previewFilter(name, params).then(() => ed.commitFilter(def.label)).catch(e => setErr((e as Error).message))
+    else ed.cancelFilter()
+    onClose()
+  }
+  return (
+    <Dialog title={def.label} onClose={() => close(false)}>
+      <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); close(true) }}>
+        {def.params.map(p => p.bool ? (
+          <label key={String(p.key)} className="flex items-center gap-2">
+            <input type="checkbox" checked={Boolean(params[p.key as string])} onChange={e => setParams({ ...params, [p.key]: e.target.checked })} className="accent-[#e0533d]" />{p.label}
+          </label>
+        ) : (
+          <label key={String(p.key)} className="flex flex-col gap-1">
+            <span className="flex justify-between"><span>{p.label}</span><span className="text-neutral-400">{String(params[p.key as string])} {p.unit}</span></span>
+            <input type="range" aria-label={p.label} min={p.min} max={p.max} step={p.step ?? 1} value={Number(params[p.key as string])} onChange={e => setParams({ ...params, [p.key]: Number(e.target.value) })} className="accent-[#e0533d]" />
+          </label>
+        ))}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={preview} onChange={e => setPreview(e.target.checked)} className="accent-[#e0533d]" />Vista previa {busy && <span className="text-neutral-400">(calculando…)</span>}</label>
+        {err && <p className="text-[#ff8a75]">{err}</p>}
+        <div className="flex justify-end gap-2"><button type="button" onClick={() => close(false)} className={secondary}>Cancelar</button><button type="submit" className={primary}>Aplicar</button></div>
+      </form>
+    </Dialog>
+  )
+}
+
+function ModifyDialog({ kind, onClose }: { kind: 'expand' | 'contract' | 'feather'; onClose: () => void }) {
+  const ed = useEditor()
+  const [r, setR] = useState(kind === 'feather' ? 5 : 4)
+  const title = { expand: 'Expandir selección', contract: 'Contraer selección', feather: 'Calar selección' }[kind]
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); void ed.modifySelection(kind, r); onClose() }}>
+        <label>{kind === 'feather' ? 'Radio de calado (px)' : 'Cantidad (px)'}<input type="number" min={1} max={500} value={r} onChange={e => setR(Math.max(1, Math.min(500, Number(e.target.value))))} className={field} /></label>
+        <div className="flex justify-end gap-2"><button type="button" onClick={onClose} className={secondary}>Cancelar</button><button type="submit" className={primary}>Aceptar</button></div>
+      </form>
     </Dialog>
   )
 }
