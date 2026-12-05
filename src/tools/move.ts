@@ -1,11 +1,12 @@
 import { replaceSurfaces, type SurfaceSwap } from '../core/commands'
 import type { Layer } from '../core/document'
 import { cutMask, maskedCopy, overSurface, unionKeys } from '../core/ops'
-import { translateSurface, type TiledSurface } from '../core/surface'
+import { contentBounds } from '../core/selection'
+import { translateSurface, type Rect, type TiledSurface } from '../core/surface'
 import type { Tool, ToolContext } from './types'
 
 interface Item { layer: Layer; field: 'pixels' | 'mask'; original: TiledSurface; cut: TiledSurface | null; float: TiledSurface | null }
-interface MoveState { items: Item[]; selBefore: TiledSurface | null; start: [number, number]; dx: number; dy: number }
+interface MoveState { items: Item[]; selBefore: TiledSurface | null; start: [number, number]; dx: number; dy: number; bounds: Rect | null }
 
 const get = (it: Item) => it.field === 'pixels' && it.layer.kind === 'raster' ? it.layer.pixels : it.layer.mask!
 const set = (it: Item, s: TiledSurface) => { if (it.field === 'pixels' && it.layer.kind === 'raster') it.layer.pixels = s; else it.layer.mask = s }
@@ -34,7 +35,10 @@ export const moveTool: Tool = (() => {
     if (sel && t && !t.isMask) items = [{ layer: t.layer, field: 'pixels', original: t.surface, cut: cutMask(t.surface, sel), float: maskedCopy(t.surface, sel) }]
     else { items = collect(l); sel = null }
     if (!items.length) return null
-    return { items, selBefore: sel, start: [x, y], dx: 0, dy: 0 }
+    // Rectángulo de lo que se mueve, para el ajuste magnético a guías y bordes
+    const first = items[0]!.float ?? items.find(it => it.field === 'pixels')?.original
+    const bounds = sel ? contentBounds(sel) : first ? contentBounds(first) : null
+    return { items, selBefore: sel, start: [x, y], dx: 0, dy: 0, bounds }
   }
 
   const preview = (ctx: ToolContext, s: MoveState) => {
@@ -62,7 +66,8 @@ export const moveTool: Tool = (() => {
     pointerDown(e, ctx) { st = begin(ctx, e.x, e.y) },
     pointerMove(e, ctx) {
       if (!st || !e.pressed) return
-      const dx = Math.round(e.x - st.start[0]), dy = Math.round(e.y - st.start[1])
+      let dx = Math.round(e.x - st.start[0]), dy = Math.round(e.y - st.start[1])
+      if (st.bounds && !e.ctrl) [dx, dy] = ctx.snapDelta(st.bounds, dx, dy)
       if (dx === st.dx && dy === st.dy) return
       st.dx = dx; st.dy = dy
       ctx.status(`Δ ${dx}, ${dy} px`)

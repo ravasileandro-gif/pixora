@@ -116,7 +116,34 @@ Dependencia nueva: **ag-psd 34** (MIT, publicada el 2026-12-04) — requisito de
 Bug encontrado al probar: el parche tomaba las bajas frecuencias del interior del destino y la mancha
 sobrevivía; ahora la diferencia destino−origen se interpola solo desde el borde (membrana, pull-push).
 
-**Verificado:** lint, typecheck, 31 unitarios, build (ag-psd en un chunk aparte, se carga al abrir/exportar PSD), e2e: 58 en Edge, 58 en Chrome, 58 en Firefox (174).
+**Verificado:** lint, typecheck, 29 unitarios, build (ag-psd en un chunk aparte, se carga al abrir/exportar PSD), e2e: 58 en Edge, 58 en Chrome, 58 en Firefox (174).
 Capturas: `docs/capturas/fase-3-*.png`.
 
 **Rendimiento** (mismo caso): pincel p95 7,0 ms (máx 35); pincel 300 px p95 7,1 ms; deshacer 30 ms; zoom/paneo p95 7,0 ms; abrir 1,9 s.
+
+## Fase 4 — Productividad ✅ (2026-12-05)
+
+**Funciona** (con test de flujo y deshacer donde modifica el documento):
+
+- **Dinámicas de pincel** (panel Pincel): espaciado, flujo (acumulación), variación de tamaño y de opacidad,
+  dispersión, redondez y ángulo; semilla por trazo (determinístico en tests).
+- **Acciones grabables** (panel Acciones): grabar, detener, reproducir, eliminar, exportar e importar (JSON
+  validado). Se graban operaciones de alto nivel: capas, rellenar, selección, filtros con parámetros, ajustes,
+  propiedades de capa, tamaño de imagen/lienzo, máscaras, acoplar. Los trazos a mano no se graban (ver PENDIENTES).
+- **Procesamiento por lotes** (Archivo › Procesar por lotes…): varias imágenes + acción + formato; escribe en una
+  carpeta (Chrome/Edge) o descarga; restaura el documento abierto; informa errores por archivo.
+- **Reglas** (Ctrl+R), **guías** (arrastrar desde la regla, mover con Mover, sacar a la regla para borrar,
+  Nueva guía…, Borrar guías, Ctrl+;) y **ajuste magnético** a guías, bordes y centro (Ctrl+Mayús+;; Ctrl al
+  arrastrar lo anula) en marcos, lazo poligonal, recortar, pluma, formas, degradado, texto y Mover (bordes del
+  contenido).
+- **Paneles reorganizables**: arrastrar para reordenar, plegar, cerrar, reabrir desde Ventana, ancho ajustable,
+  restablecer; la disposición se guarda.
+- Nuevos: **Imagen › Tamaño de imagen** (bilineal en el worker; textos y formas se escalan como vector),
+  **Tamaño de lienzo** (con ancla), **Acoplar imagen**. Recortar ahora también mueve textos, formas y guías
+  (antes los dejaba en la posición vieja: bug corregido).
+
+**Verificado:** lint, typecheck, 35 unitarios, build, e2e: 64 en Edge, 64 en Chrome, 64 en Firefox (192).
+Capturas: `docs/capturas/fase-4-*.png`.
+
+**Rendimiento:** pincel p50 6,9 · p95 7,1 ms (máx 174 ms, un pico); pincel 300 px p95 7,1 ms; deshacer 25 ms;
+zoom/paneo p95 7,1 ms; abrir 2,2 s.

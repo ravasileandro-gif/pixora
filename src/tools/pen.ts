@@ -98,7 +98,7 @@ export const penTool: Tool = (() => {
   }
 
   return {
-    id: 'pen', label: 'Pluma', shortcut: 'p', icon: 'pen', cursor: 'crosshair',
+    id: 'pen', label: 'Pluma', shortcut: 'p', icon: 'pen', cursor: 'crosshair', snaps: true,
     options: [
       { key: 'sel', label: 'Hacer selección', type: 'action', run: toSelection, enabled: has },
       { key: 'fill', label: 'Rellenar', type: 'action', run: fill, enabled: has },
@@ -170,7 +170,7 @@ function makeShapeTool(id: string, label: string, icon: string, ellipse: boolean
   let start: [number, number] | null = null
   let end: [number, number] = [0, 0]
   return {
-    id, label, shortcut: 'u', icon, cursor: 'crosshair',
+    id, label, shortcut: 'u', icon, cursor: 'crosshair', snaps: true,
     options: [
       { key: 'stroke', label: 'Trazo con color de fondo', type: 'checkbox' },
       { key: 'strokeWidth', label: 'Grosor', type: 'range', min: 0, max: 100, unit: 'px' },

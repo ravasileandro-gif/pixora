@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BackgroundFill, Editor } from '../app/editor'
 import { Autosave } from '../io/autosave'
 import type { ExportType } from '../io/image'
 import { FILTERS, type FilterName } from '../filters'
 import { MENUS, type DialogReq, type UiApi } from './actions'
 import { PropertiesPanel } from './Properties'
-import { HistoryPanel, LayersPanel, OptionsBar, StatusBar, Toolbar } from './Panels'
+import { Dialog, field, primary, secondary } from './Dialog'
+import { BrushPanel, HistoryPanel, LayersPanel, OptionsBar, StatusBar, Toolbar } from './Panels'
+import { DEFAULT_LAYOUT, Dock, useDockLayout } from './Dock'
+import { ActionsPanel, BatchDialog, CanvasSizeDialog, GuideDialog, ImageSizeDialog } from './Phase4'
+import { RulerFrame } from './Rulers'
 import { installShortcuts } from './shortcuts'
 import { EditorContext, downloadBlob, fromHex, toHex, useEditor } from './store'
 import type { EffectSpec } from '../core/document'
@@ -30,8 +34,17 @@ function Shell() {
   const dialogRef = useRef<DialogName>(null)
   useEffect(() => { dialogRef.current = dialog }, [dialog])
 
+  const dock = useDockLayout()
+  const dockRef = useRef(dock)
+  useEffect(() => { dockRef.current = dock })
   const ui: UiApi = useMemo(() => ({
     openDialog: d => setDialog(d),
+    togglePanel: id => {
+      const l = structuredClone(dockRef.current.layout)
+      l.hidden = l.hidden.includes(id) ? l.hidden.filter(x => x !== id) : [...l.hidden, id]
+      dockRef.current.set(l)
+    },
+    resetPanels: () => dockRef.current.set(structuredClone(DEFAULT_LAYOUT)),
     pickFile: kind => (kind === 'open' ? openInput : layerInput).current?.click(),
     saveProject: async () => {
       const blob = await ed.saveProjectBlob()
@@ -62,12 +75,13 @@ function Shell() {
       <OptionsBar />
       <div className="flex min-h-0">
         <Toolbar />
-        <main ref={host} className="relative min-w-0 flex-1 overflow-hidden bg-[#1c1d22]" aria-label="Lienzo" />
-        <aside className="flex w-64 flex-col border-l border-black/40 bg-[#25272d]">
-          <PropertiesPanel />
-          <LayersPanel />
-          <HistoryPanel />
-        </aside>
+        <RulerFrame>
+          <main ref={host} className="relative min-w-0 flex-1 overflow-hidden bg-[#1c1d22]" aria-label="Lienzo" />
+        </RulerFrame>
+        <Dock api={dock} panels={{
+          properties: () => <PropertiesPanel />, brush: () => <BrushPanel />, layers: () => <LayersPanel />,
+          history: () => <HistoryPanel />, actions: () => <ActionsPanel />,
+        }} />
       </div>
       <StatusBar />
       <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pigmento,.psd" data-testid="abrir" onChange={onFile('open')} />
@@ -76,6 +90,10 @@ function Shell() {
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
       {dialog === 'recover' && recoverDate && <RecoverDialog date={recoverDate} onClose={() => setDialog(null)} />}
       {dialog === 'style' && <StyleDialog onClose={() => setDialog(null)} />}
+      {dialog === 'imageSize' && <ImageSizeDialog onClose={() => setDialog(null)} />}
+      {dialog === 'canvasSize' && <CanvasSizeDialog onClose={() => setDialog(null)} />}
+      {dialog === 'guide' && <GuideDialog onClose={() => setDialog(null)} />}
+      {dialog === 'batch' && <BatchDialog onClose={() => setDialog(null)} />}
       {ed.psdReport && <PsdReportDialog />}
       {typeof dialog === 'object' && dialog && 'filter' in dialog && <FilterDialog name={dialog.filter} onClose={() => setDialog(null)} />}
       {typeof dialog === 'object' && dialog && 'modify' in dialog && <ModifyDialog kind={dialog.modify} onClose={() => setDialog(null)} />}
@@ -120,25 +138,6 @@ function MenuBar({ ui }: { ui: UiApi }) {
   )
 }
 
-function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50" onPointerDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-96 rounded-lg border border-black/50 bg-[#2b2d33] p-4 shadow-2xl" onPointerDown={e => e.stopPropagation()}>
-        <h2 className="mb-3 text-sm font-semibold text-white">{title}</h2>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-const field = 'w-full rounded bg-black/30 px-2 py-1'
-const primary = 'rounded bg-[#e0533d] px-4 py-1.5 font-medium text-white hover:bg-[#ea6550]'
-const secondary = 'rounded px-4 py-1.5 text-neutral-300 hover:bg-white/10'
 
 function NewDialog({ onClose }: { onClose: () => void }) {
   const ed = useEditor()

@@ -21,7 +21,7 @@ function makeMarquee(id: string, label: string, ellipse: boolean, icon: string):
   }
 
   return {
-    id, label, shortcut: 'm', icon, cursor: 'crosshair',
+    id, label, shortcut: 'm', icon, cursor: 'crosshair', snaps: true,
     options: [SELECTION_MODE_OPTION, ...(ellipse ? [{ key: 'antialias', label: 'Suavizar', type: 'checkbox' as const }] : [])],
     defaults: { mode: 'replace', antialias: true },
     pointerDown(e, ctx) {
@@ -68,7 +68,7 @@ export const lassoTool: Tool = (() => {
   let pts: Pt[] | null = null
   let mode: Mode = 'replace'
   return {
-    id: 'lasso', label: 'Lazo', shortcut: 'l', icon: 'lasso', cursor: 'crosshair',
+    id: 'lasso', label: 'Lazo', shortcut: 'l', icon: 'lasso', cursor: 'crosshair', snaps: true,
     options: [SELECTION_MODE_OPTION, { key: 'antialias', label: 'Suavizar', type: 'checkbox' }],
     defaults: { mode: 'replace', antialias: true },
     pointerDown(e, ctx) { mode = selectionMode(e, ctx); pts = [[e.x, e.y]] },

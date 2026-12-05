@@ -9,7 +9,7 @@ export const gradientTool: Tool = (() => {
   let p0: [number, number] | null = null
   let p1: [number, number] = [0, 0]
   return {
-    id: 'gradient', label: 'Degradado', shortcut: 'g', icon: 'gradient', cursor: 'crosshair',
+    id: 'gradient', label: 'Degradado', shortcut: 'g', icon: 'gradient', cursor: 'crosshair', snaps: true,
     options: [
       { key: 'type', label: 'Tipo', type: 'select', choices: [{ value: 'linear', label: 'Lineal' }, { value: 'radial', label: 'Radial' }] },
       { key: 'colors', label: 'Colores', type: 'select', choices: [{ value: 'fg-bg', label: 'Frontal → fondo' }, { value: 'fg-clear', label: 'Frontal → transparente' }] },

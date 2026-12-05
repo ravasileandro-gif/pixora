@@ -16,7 +16,7 @@ const stats = xs => {
 }
 
 const gpu = await page.evaluate(() => {
-  const gl = document.querySelector('canvas').getContext('webgl2')
+  const gl = document.querySelector('[data-testid=lienzo]').getContext('webgl2')
   const ext = gl.getExtension('WEBGL_debug_renderer_info')
   return gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
 })

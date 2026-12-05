@@ -22,3 +22,6 @@ botón que no funcione.
 | Estilos mientras se pinta | Llegan un instante después | Se recalculan en el worker al soltar (debounce de 120 ms); en capas enormes puede tardar 1–2 s. |
 | PSD de Photoshop real | Probado solo con PSD generados por ag-psd | No hay Photoshop en el equipo de desarrollo. La lectura es la de ag-psd, que es la referencia de la comunidad. |
 | Abrir PSD enormes | Bloquea la interfaz mientras decodifica | ag-psd corre en el hilo principal. Plan: moverlo al worker. |
+| Grabar trazos a mano en acciones | No se graban | Pinceles, retoque, selecciones dibujadas y transformaciones dependen de la posición y el documento; una acción con ellos no sería reutilizable en lotes. Se graban operaciones con parámetros. |
+| Lotes en Firefox | Descarga cada archivo | Firefox no tiene selector de carpetas (File System Access); el navegador puede pedir permiso para descargas múltiples. |
+| Tamaño de imagen | Remuestreo bilineal | Al achicar mucho (menos de la mitad) conviene un filtro de área; se nota algo de aliasing en detalles finos. |

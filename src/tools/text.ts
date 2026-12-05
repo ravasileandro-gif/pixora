@@ -84,7 +84,7 @@ export const textTool: Tool = (() => {
   }
 
   return {
-    id: 'text', label: 'Texto', shortcut: 't', icon: 'text', cursor: 'text',
+    id: 'text', label: 'Texto', shortcut: 't', icon: 'text', cursor: 'text', snaps: true,
     options: [
       { key: 'font', label: 'Fuente', type: 'select', choices: FONTS.map(f => ({ value: f, label: f })) },
       { key: 'size', label: 'Tamaño', type: 'range', min: 4, max: 800, unit: 'px' },

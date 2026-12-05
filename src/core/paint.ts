@@ -12,6 +12,21 @@ export interface BrushOptions {
   erase: boolean
   aliased: boolean      // lápiz: sin antialias, dureza 1
   color: RGB            // 0..255
+  // ---- dinámicas (opcionales) ----
+  /** 0..1: cuánto se acumula cada golpe; 1 = la opacidad es un techo (sin acumular). */
+  flow?: number
+  sizeJitter?: number    // 0..1
+  opacityJitter?: number // 0..1
+  scatter?: number       // desplazamiento al azar, en diámetros (0..2)
+  roundness?: number     // 0.05..1 (elipse)
+  angle?: number         // grados
+  seed?: number
+}
+
+/** Generador determinístico (mulberry32): el mismo trazo con la misma semilla da el mismo resultado. */
+export function rng(seed: number) {
+  let s = seed >>> 0
+  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 }
 
 /**
@@ -27,11 +42,13 @@ export class Stroke {
   private readonly selection: TiledSurface | null
   private readonly clip: Rect
   private last: { x: number; y: number; p: number } | null = null
+  private readonly rand: () => number
   private carry = 0
 
   /** `rec` permite juntar varios trazos en un solo paso de historial. */
   constructor(surface: TiledSurface, opts: BrushOptions, selection: TiledSurface | null, clip: Rect, rec = new TileRecorder()) {
     this.rec = rec
+    this.rand = rng(opts.seed ?? 1)
     this.surface = surface
     this.opts = opts
     this.selection = selection
@@ -61,9 +78,15 @@ export class Stroke {
   }
 
   private dab(cx: number, cy: number, pressure: number, dirty: Set<number>) {
-    const o = this.opts
-    const r = Math.max(0.5, (o.size / 2) * (o.pressureSize ? pressure : 1))
-    const amount = o.pressureOpacity ? pressure : 1
+    const o = this.opts, rand = this.rand
+    let r = Math.max(0.5, (o.size / 2) * (o.pressureSize ? pressure : 1))
+    let amount = o.pressureOpacity ? pressure : 1
+    if (o.sizeJitter) r = Math.max(0.5, r * (1 - o.sizeJitter * rand()))
+    if (o.opacityJitter) amount *= 1 - o.opacityJitter * rand()
+    if (o.scatter) { const a = rand() * Math.PI * 2, d = rand() * o.scatter * o.size; cx += Math.cos(a) * d; cy += Math.sin(a) * d }
+    const round = Math.min(1, Math.max(0.05, o.roundness ?? 1)), ang = ((o.angle ?? 0) * Math.PI) / 180
+    const cs = Math.cos(ang), sn = Math.sin(ang)
+    const flow = o.flow ?? 1
     const area = intersect(this.clip, { x: Math.floor(cx - r), y: Math.floor(cy - r), w: Math.ceil(2 * r) + 2, h: Math.ceil(2 * r) + 2 })
     const inner = o.aliased ? r : r * o.hardness
     const ramp = Math.max(r - inner, 1)
@@ -77,13 +100,16 @@ export class Stroke {
       const before = this.rec.before(this.surface, key)
       let d: TileData | null = null
       for (let y = ir.y; y < ir.y + ir.h; y++) for (let x = ir.x; x < ir.x + ir.w; x++) {
-        const dist = Math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+        let dx = x + 0.5 - cx, dy = y + 0.5 - cy
+        if (round < 1) { const u = dx * cs + dy * sn, v = -dx * sn + dy * cs; dx = u; dy = v / round }
+        const dist = Math.hypot(dx, dy)
         let f: number
         if (o.aliased) f = dist < r ? 1 : 0
         else { f = Math.min(1, Math.max(0, (r - dist) / ramp)); f = f * f * (3 - 2 * f) }
         if (f <= 0) continue
         const i = (y - ty * TILE) * TILE + (x - tx * TILE)
-        const c = f * amount
+        // Flujo 100 %: la opacidad es un techo (cobertura máxima). Menos flujo: cada golpe suma un poco
+        const c = flow >= 1 ? f * amount : cov[i]! + (1 - cov[i]!) * f * amount * flow
         if (c <= cov[i]!) continue
         cov[i] = c
         d ??= this.rec.mutable(this.surface, tx, ty)

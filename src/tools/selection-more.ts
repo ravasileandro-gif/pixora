@@ -115,7 +115,7 @@ export const polygonLassoTool: Tool = (() => {
     setSelection(ctx.doc, combineSelection(ctx.doc.selection, shape, mode), 'Lazo poligonal')
   }
   return {
-    id: 'polygon-lasso', label: 'Lazo poligonal', shortcut: 'l', icon: 'polygon', cursor: 'crosshair',
+    id: 'polygon-lasso', label: 'Lazo poligonal', shortcut: 'l', icon: 'polygon', cursor: 'crosshair', snaps: true,
     options: [SELECTION_MODE_OPTION, { key: 'antialias', label: 'Suavizar', type: 'checkbox' }],
     defaults: { mode: 'replace', antialias: true },
     pointerDown(e, ctx) {

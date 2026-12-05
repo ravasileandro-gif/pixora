@@ -1,5 +1,4 @@
-import { replaceSurfaces, type SurfaceSwap } from '../core/commands'
-import { TileRecorder, clipSurface, translateSurface, type TiledSurface } from '../core/surface'
+import { changeCanvas } from '../core/canvas'
 import type { Tool, ToolContext } from './types'
 
 /** Recortar: arrastrar define el área (puede salir del lienzo y lo agranda). Enter aplica, Esc cancela. */
@@ -17,27 +16,14 @@ export const cropTool: Tool = (() => {
   const apply = (ctx: ToolContext) => {
     const r = norm()
     if (!r) return
-    const doc = ctx.doc, del = Boolean(ctx.options.deletePixels)
-    const shift = (src: TiledSurface) => {
-      const after = translateSurface(src, -r.x, -r.y)
-      if (del) clipSurface(after, { x: 0, y: 0, w: r.w, h: r.h }, new TileRecorder())
-      return after
-    }
-    const swaps: SurfaceSwap[] = []
-    for (const layer of doc.allLayers()) {
-      if (layer.kind === 'raster') swaps.push({ layer, field: 'pixels', before: layer.pixels, after: shift(layer.pixels) })
-      if (layer.mask) swaps.push({ layer, field: 'mask', before: layer.mask, after: shift(layer.mask) })
-    }
-    let sel = doc.selection ? translateSurface(doc.selection, -r.x, -r.y) : null
-    if (sel) clipSurface(sel, { x: 0, y: 0, w: r.w, h: r.h }, new TileRecorder())
-    if (sel && sel.tiles.size === 0) sel = null
-    replaceSurfaces(doc, 'Recortar', swaps, { before: doc.selection, after: sel }, { before: [doc.width, doc.height], after: [r.w, r.h] })
+    // Recortar = cambiar el lienzo al rectángulo (también mueve textos, formas, selección y guías)
+    changeCanvas(ctx.doc, 'Recortar', r.w, r.h, -r.x, -r.y, Boolean(ctx.options.deletePixels))
     rect = null
     ctx.requestOverlay()
   }
 
   return {
-    id: 'crop', label: 'Recortar', shortcut: 'c', icon: 'crop', cursor: 'crosshair',
+    id: 'crop', label: 'Recortar', shortcut: 'c', icon: 'crop', cursor: 'crosshair', snaps: true,
     options: [
       { key: 'deletePixels', label: 'Eliminar píxeles recortados', type: 'checkbox' },
       { key: 'apply', label: 'Aplicar', type: 'action', run: apply, enabled: () => !!norm() },

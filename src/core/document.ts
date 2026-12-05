@@ -104,6 +104,8 @@ export class PigmentoDocument {
   editTarget: EditTarget = 'pixels'
   /** Máscara de 1 canal en coordenadas del documento; null = sin selección (todo editable). */
   selection: TiledSurface | null = null
+  /** Guías en píxeles del documento (verticales en x, horizontales en y). */
+  guides: { x: number[]; y: number[] } = { x: [], y: [] }
   readonly history: History
   private listeners = new Set<(c: DocChange) => void>()
 

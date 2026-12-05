@@ -27,6 +27,7 @@ interface NodeHeader {
 export interface ProjectHeader {
   app: 'pigmento'; version: number; width: number; height: number; format: 'rgba8'
   activeLayerId: string | null; layers: NodeHeader[]; selection: { tiles: TileRef[] } | null
+  guides?: { x: number[]; y: number[] }
 }
 
 async function pipe(data: BufferSource, t: CompressionStream | DecompressionStream) {
@@ -61,6 +62,7 @@ export async function buildHeader(doc: PigmentoDocument, tileRef: (s: TiledSurfa
     activeLayerId: doc.activeLayerId,
     layers: await Promise.all(doc.layers.map(node)),
     selection: doc.selection ? { tiles: await refs(doc.selection) } : null,
+    guides: doc.guides,
   }
 }
 
@@ -175,6 +177,11 @@ export function validateHeader(h: unknown): ProjectHeader {
   if (o.selection !== null && (typeof o.selection !== 'object' || !o.selection)) fail('selección')
   if (o.selection) checkRefs((o.selection as Record<string, unknown>).tiles)
   if (o.activeLayerId !== null && !ids.has(o.activeLayerId as string)) fail('capa activa')
+  if (o.guides !== undefined) {
+    const g = o.guides as Record<string, unknown>
+    const ok = (v: unknown) => Array.isArray(v) && v.length <= 1000 && v.every(n => isNum(n, -1e5, 1e5))
+    if (!g || !ok(g.x) || !ok(g.y)) fail('guías')
+  }
   return o as unknown as ProjectHeader
 }
 
@@ -204,6 +211,7 @@ export async function docFromHeader(h: ProjectHeader, readTile: (ref: TileRef) =
   doc.layers = await Promise.all(h.layers.map(node))
   doc.activeLayerId = h.activeLayerId
   doc.selection = h.selection ? await load(h.selection.tiles, 1) : null
+  if (h.guides) doc.guides = { x: [...h.guides.x], y: [...h.guides.y] }
   return doc
 }
 

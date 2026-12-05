@@ -2,13 +2,15 @@ import type { Editor } from '../app/editor'
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '../core/adjust'
 import { FILTERS, type FilterName } from '../filters'
 
-export type DialogReq = 'new' | 'export' | 'style' | 'psd-report' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
+export type DialogReq = 'new' | 'export' | 'style' | 'psd-report' | 'imageSize' | 'canvasSize' | 'guide' | 'batch' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
 
 export interface UiApi {
   openDialog(d: DialogReq): void
   pickFile(kind: 'open' | 'layer'): void
   saveProject(): void
   exportPsd(): void
+  togglePanel(id: string): void
+  resetPanels(): void
 }
 
 export interface Action {
@@ -32,6 +34,8 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('save', 'Guardar proyecto (.pigmento)', ['Ctrl+S'], (_e, ui) => ui.saveProject()),
       a('export', 'Exportar imagen…', ['Ctrl+Shift+E'], (_e, ui) => ui.openDialog('export')),
       a('export-psd', 'Exportar PSD', undefined, (_e, ui) => ui.exportPsd()),
+      '-',
+      a('batch', 'Procesar por lotes…', undefined, (_e, ui) => ui.openDialog('batch')),
     ],
   },
   {
@@ -44,6 +48,13 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('clear', 'Borrar selección', ['Delete'], e => e.clearSelected(), e => !!e.doc.selection),
       '-',
       a('transform', 'Transformación libre', ['Ctrl+T'], e => { void e.freeTransform() }, e => e.doc.activeLayer?.kind === 'raster'),
+    ],
+  },
+  {
+    label: 'Imagen', items: [
+      a('image-size', 'Tamaño de imagen…', ['Ctrl+Alt+I'], (_e, ui) => ui.openDialog('imageSize')),
+      a('canvas-size', 'Tamaño de lienzo…', ['Ctrl+Alt+C'], (_e, ui) => ui.openDialog('canvasSize')),
+      a('flatten', 'Acoplar imagen', undefined, e => e.flatten(), e => e.doc.allLayers().length > 1),
     ],
   },
   {
@@ -90,6 +101,19 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('zoom-out', 'Alejar', ['Ctrl+-'], e => e.zoomStep(-1)),
       a('zoom-fit', 'Ajustar a la pantalla', ['Ctrl+0'], e => e.zoomFit()),
       a('zoom-100', 'Tamaño real (100 %)', ['Ctrl+1'], e => e.zoomActual()),
+      '-',
+      a('rulers', 'Mostrar/ocultar reglas', ['Ctrl+R'], e => e.toggleView('showRulers')),
+      a('guides', 'Mostrar/ocultar guías', ['Ctrl+;'], e => e.toggleView('showGuides')),
+      a('snap', 'Activar/desactivar ajuste magnético', ['Ctrl+Shift+;'], e => e.toggleView('snapping')),
+      a('guide-new', 'Nueva guía…', undefined, (_e, ui) => ui.openDialog('guide')),
+      a('guide-clear', 'Borrar guías', undefined, e => e.clearGuides(), e => e.doc.guides.x.length + e.doc.guides.y.length > 0),
+    ],
+  },
+  {
+    label: 'Ventana', items: [
+      ...([['properties', 'Propiedades'], ['brush', 'Pincel'], ['layers', 'Capas'], ['history', 'Historial'], ['actions', 'Acciones']] as const).map(([id, t]) => a('panel-' + id, 'Mostrar/ocultar ' + t, undefined, (_e, ui) => ui.togglePanel(id))),
+      '-',
+      a('panels-reset', 'Restablecer paneles', undefined, (_e, ui) => ui.resetPanels()),
     ],
   },
 ]

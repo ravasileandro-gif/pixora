@@ -22,7 +22,7 @@ export interface ToolPointer {
 export type OptionValue = number | boolean | string
 
 export type ToolOption =
-  | { key: string; label: string; type: 'range'; min: number; max: number; step?: number; unit?: string }
+  | { key: string; label: string; type: 'range'; min: number; max: number; step?: number; unit?: string; /** Se muestra en el panel Pincel, no en la barra. */ panel?: boolean }
   | { key: string; label: string; type: 'checkbox' }
   | { key: string; label: string; type: 'select'; choices: { value: string; label: string }[] }
   | { key: string; label: string; type: 'action'; run: (ctx: ToolContext) => void; enabled?: (ctx: ToolContext) => boolean }
@@ -52,6 +52,8 @@ export interface ToolContext {
   worker: FilterWorker
   /** Píxeles de dispositivo por píxel CSS del lienzo. */
   dpr: number
+  /** Ajusta un desplazamiento para que un borde del rectángulo caiga en una guía o borde. */
+  snapDelta(r: { x: number; y: number; w: number; h: number }, dx: number, dy: number): [number, number]
   /** Opciones actuales del pincel (para contornear trazados). */
   brushOptions(): BrushOptions
 }
@@ -74,6 +76,8 @@ export interface Tool {
   /** Teclas propias (Enter en recortar, flechas en mover). Devuelve true si la consumió. */
   key?(e: KeyboardEvent, ctx: ToolContext): boolean
   drawOverlay?(g: CanvasRenderingContext2D, ctx: ToolContext): void
+  /** El puntero se ajusta a guías y bordes (ajuste magnético). */
+  snaps?: boolean
 }
 
 /** Opciones comunes de las herramientas de selección. */

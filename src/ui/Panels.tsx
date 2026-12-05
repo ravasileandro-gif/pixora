@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { BLEND_MODES, type BlendMode } from '../core/blend'
 import type { Layer } from '../core/document'
+import { useDock } from './Dock'
 import { Icon } from './icons'
 import { fromHex, toHex, useEditor } from './store'
 
@@ -51,7 +52,7 @@ export function OptionsBar() {
   return (
     <div className="flex h-9 items-center gap-4 border-b border-black/40 bg-[#2b2d33] px-3" role="toolbar" aria-label="Opciones de herramienta">
       <span className="font-medium text-white">{tool.label}</span>
-      {tool.options.map(o => {
+      {tool.options.filter(o => !(o.type === 'range' && o.panel)).map(o => {
         const v = opts[o.key]
         if (o.type === 'range') return (
           <label key={o.key} className="flex items-center gap-2">
@@ -87,11 +88,43 @@ export function OptionsBar() {
 }
 
 export function Panel({ title, children, grow }: { title: string; children: ReactNode; grow?: boolean }) {
+  const dock = useDock()
+  const collapsed = dock?.collapsed ?? false
   return (
-    <section aria-label={title} className={`flex min-h-0 flex-col border-b border-black/40 ${grow ? 'flex-1' : ''}`}>
-      <h2 className="bg-[#2b2d33] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">{title}</h2>
-      {children}
+    <section aria-label={title} className={`flex flex-col border-b border-black/40 ${grow && !collapsed ? 'min-h-48 flex-1' : 'shrink-0'}`}
+      onDragOver={e => { if (dock) e.preventDefault() }} onDrop={() => dock?.onDrop()}>
+      <h2 className="flex items-center gap-1 bg-[#2b2d33] px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-400"
+        draggable={!!dock} onDragStart={() => dock?.onDragStart()} title={dock ? 'Arrastrar para reordenar' : undefined}>
+        {dock && (
+          <button type="button" aria-label={collapsed ? `Desplegar ${title}` : `Plegar ${title}`} aria-expanded={!collapsed} onClick={dock.toggle}
+            className={`${btn} h-5 w-5 transition-transform ${collapsed ? '' : 'rotate-90'}`}><Icon name="chevron" size={12} /></button>
+        )}
+        <span className="flex-1 cursor-grab">{title}</span>
+        {dock && <button type="button" aria-label={`Cerrar panel ${title}`} onClick={dock.close} className={`${btn} h-5 w-5 text-base leading-none`}>×</button>}
+      </h2>
+      {!collapsed && children}
     </section>
+  )
+}
+
+/** Dinámicas del pincel (las opciones marcadas para el panel de la herramienta activa). */
+export function BrushPanel() {
+  const ed = useEditor()
+  const tool = ed.tool
+  const opts = tool.options.filter(o => o.type === 'range' && o.panel)
+  return (
+    <Panel title="Pincel">
+      <div className="flex flex-col gap-1.5 px-3 py-2">
+        {!opts.length && <p className="text-neutral-500">Elegí el pincel, el lápiz o el borrador para ver sus dinámicas.</p>}
+        {opts.map(o => o.type === 'range' && (
+          <label key={o.key} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
+            <span className="text-neutral-400">{o.label}</span>
+            <span>{String(ed.options[tool.id]![o.key])} {o.unit}</span>
+            <input type="range" aria-label={o.label} min={o.min} max={o.max} value={Number(ed.options[tool.id]![o.key])} onChange={e => ed.setOption(o.key, Number(e.target.value))} className="col-span-2 accent-[#e0533d]" />
+          </label>
+        ))}
+      </div>
+    </Panel>
   )
 }
 
