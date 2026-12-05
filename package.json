@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "postinstall": "node scripts/copiar-ort.mjs"
+    "e2e:pwa": "npm run build && playwright test -c playwright.pwa.config.ts"
   },
   "dependencies": {
     "ag-psd": "^34.2.4",

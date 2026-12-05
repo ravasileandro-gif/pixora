@@ -9,3 +9,8 @@ const editor = new Editor()
 ;(window as unknown as { __pigmento: Editor }).__pigmento = editor
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App editor={editor} /></StrictMode>)
+
+// App instalable y sin conexión: el service worker se genera en el build (vite.config.ts)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Service worker no registrado:', e)) })
+}

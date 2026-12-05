@@ -173,8 +173,18 @@ Dependencias nuevas (licencia · última publicación · por qué):
 |---|---|---|
 | lcms-wasm 1.0.5 | MIT (LittleCMS: MIT) | 2025-01; estable. Requisito: CMYK con ICC. Se carga solo al usarlo. |
 | libraw-wasm 1.6.0 | ISC (LibRaw: LGPL-2.1 o CDDL-1.0) | 2026-07. Requisito: RAW en WASM. Va en su propio worker y `.wasm` aparte (enlace dinámico). Se descartaron `dcraw` (GPL-2.0) y `libraw.js` (sin mantenimiento desde 2023). |
-| onnxruntime-web 1.31 | MIT | 2026-11. Inferencia del modelo. Se usa la variante WASM sin hilos (no exige aislamiento de origen); su `.wasm` se copia a `public/ort/` al instalar (`scripts/copiar-ort.mjs`) para funcionar sin conexión. |
+| onnxruntime-web 1.31 | MIT | 2026-11. Inferencia del modelo. Se usa la variante WASM sin hilos (no exige aislamiento de origen); Vite emite su `.wasm` y el service worker lo precachea. |
 | `public/models/u2netp.onnx` (4,57 MB) | Apache-2.0 (U²-Net, Qin et al.) | Descargado de las *releases* públicas de rembg en GitHub. Se descartaron RMBG-1.4 (no comercial) y @imgly/background-removal (AGPL). |
 
 **Verificado:** lint, typecheck, 35 unitarios, build, e2e: 68 en Edge, 68 en Chrome, 68 en Firefox (204).
 Capturas: `docs/capturas/fase-5-*.png`.
+
+## Fase 6 — Entrega ✅ (2026-12-05)
+
+- **PWA**: manifiesto, íconos (`scripts/iconos.mjs`), service worker propio generado en el build (precachea todo,
+  incluidos el modelo y los WASM; `ignoreVary` para los módulos). Probado sin conexión en Edge, Chrome y Firefox
+  (`npm run e2e:pwa`).
+- **README.md**, **docs/MANUAL.md** (manual de herramientas en español), **INFORME_FINAL.md**.
+- Prueba completa final: lint, tipos, 35 unitarios, build, 204 e2e (68 × 3 navegadores), 3 e2e de PWA.
+- Bug encontrado: sin conexión, los scripts de módulo no salían del caché por la cabecera `Vary: Origin`.
+- Se eliminó la copia duplicada del runtime de onnxruntime (8 MB menos de precache).

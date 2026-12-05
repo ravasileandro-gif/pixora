@@ -29,6 +29,8 @@
     "e2e",
     "vite.config.ts",
     "playwright.config.ts",
-    "src/types"
+    "src/types",
+    "e2e-pwa",
+    "playwright.pwa.config.ts"
   ]
 }

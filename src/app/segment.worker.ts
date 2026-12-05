@@ -4,7 +4,6 @@ import * as ort from 'onnxruntime-web/wasm'
 
 const SIZE = 320
 const base = new URL(import.meta.env.BASE_URL, self.location.origin).href
-ort.env.wasm.wasmPaths = base + 'ort/'
 ort.env.wasm.numThreads = 1 // sin SharedArrayBuffer: no exige aislamiento de origen
 let session: Promise<ort.InferenceSession> | null = null
 

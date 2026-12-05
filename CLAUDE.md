@@ -13,10 +13,16 @@ en Node) y Playwright (flujos y píxeles, contra Edge instalado: canal `msedge`)
 - `npm run build` · `npm run typecheck` · `npm run lint` · `npm test` · `npm run e2e`
 - `node scripts/medir-app.mjs` — mide la app real (4000², 20 capas, pincel, deshacer, zoom) con la GPU real en Edge
 - `FIREFOX=1 CHROME=1 npx playwright test` — e2e en los tres navegadores (Edge siempre)
+- `npm run e2e:pwa` — build + PWA sin conexión (`playwright.pwa.config.ts`, puerto 4173)
+- `node scripts/iconos.mjs` — regenera los íconos PNG desde `public/logo.svg`
 - `node scripts/medir.mjs <url>` — abre una página de medición en Edge sin ventana con la GPU real y
   devuelve el texto de `#out` (`SHOT=ruta.png` guarda captura, `HEADED=1` con ventana).
 
 ## Gotchas
+
+- Vite recarga la página la primera vez que descubre una dependencia: las de carga diferida van en `optimizeDeps.include` (y libraw-wasm en `exclude`, por su worker relativo).
+- La regla anti-TODO de ESLint también salta con la palabra «Todo» en castellano.
+- Documentos de 16 bits: no implementados (ver PENDIENTES.md); todo asume tiles de 8 bits.
 
 - `Uint8ClampedArray` ya redondea al asignar: no sumar 0,5.
 - Un array de tile registrado en el historial no se muta nunca: escribir siempre vía `TileRecorder.mutable()`.

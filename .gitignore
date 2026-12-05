@@ -4,4 +4,3 @@ test-results
 playwright-report
 *.local
 .env
-public/ort
