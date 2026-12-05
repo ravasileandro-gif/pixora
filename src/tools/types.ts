@@ -84,13 +84,16 @@ export function selectionMode(e: ToolPointer, ctx: ToolContext) {
   return ctx.options.mode as 'replace' | 'add' | 'subtract' | 'intersect'
 }
 
-/** La capa activa si se puede pintar; si no, avisa y devuelve undefined. */
-export function editableLayer(ctx: ToolContext) {
+/** Lo que editan las herramientas de píxeles (píxeles de la capa o su máscara); si no se puede, avisa. */
+export function editTarget(ctx: ToolContext) {
   const l = ctx.doc.activeLayer
   if (!l) { ctx.status('No hay una capa activa.'); return undefined }
   if (l.locked) { ctx.status('La capa está bloqueada.'); return undefined }
   if (!l.visible) { ctx.status('La capa está oculta.'); return undefined }
-  return l
+  const t = ctx.doc.editSurface()
+  if (!t) { ctx.status(l.kind === 'group' ? 'Es un grupo: agregale una máscara para pintarlo.' : 'No se puede pintar en esta capa.'); return undefined }
+  if (l.kind === 'raster' && l.text && !t.isMask) { ctx.status('Es una capa de texto: editala con la herramienta Texto o rasterizala.'); return undefined }
+  return t
 }
 
 /** Dibuja un trazo de hormigas (blanco y negro) en el overlay. */

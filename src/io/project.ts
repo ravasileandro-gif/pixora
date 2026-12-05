@@ -1,21 +1,31 @@
-// Formato de proyecto .pigmento (v1):
+// Formato de proyecto .pigmento:
 //   "PIGMENTO" (8 bytes) | u32 versión | u32 largo del encabezado | encabezado JSON (UTF-8) | tiles comprimidos
 // Cada tile es el array crudo (RGBA o 1 canal) comprimido con deflate. El encabezado indica offset y largo.
+// v1: capas planas de píxeles. v2: árbol (grupos), máscaras, recorte, ajustes y texto. Se leen ambas.
 // Es un archivo que viene de afuera: todo se valida antes de usarlo.
 
+import { ADJUSTMENT_LABELS, type Adjustment } from '../core/adjust'
 import { BLEND_MODES, type BlendMode } from '../core/blend'
-import { PigmentoDocument, type Layer } from '../core/document'
+import { PigmentoDocument, type Layer, type TextSpec } from '../core/document'
 import { TILE, TiledSurface, keyTx, keyTy, nextVersion } from '../core/surface'
 
 const MAGIC = 'PIGMENTO'
-export const PROJECT_VERSION = 1
+export const PROJECT_VERSION = 2
 export const MAX_SIDE = 30000
 
 type TileRef = [key: number, offset: number, length: number]
-interface LayerHeader { id: string; name: string; visible: boolean; opacity: number; blendMode: BlendMode; locked: boolean; tiles: TileRef[] }
+interface SurfaceHeader { fill: number; tiles: TileRef[] }
+interface NodeHeader {
+  kind: 'raster' | 'group' | 'adjustment'
+  id: string; name: string; visible: boolean; opacity: number; blendMode: BlendMode; locked: boolean
+  maskEnabled: boolean; clipped: boolean; mask: SurfaceHeader | null
+  tiles?: TileRef[]; text?: TextSpec
+  children?: NodeHeader[]; passThrough?: boolean; expanded?: boolean
+  adjustment?: Adjustment
+}
 export interface ProjectHeader {
   app: 'pigmento'; version: number; width: number; height: number; format: 'rgba8'
-  activeLayerId: string | null; layers: LayerHeader[]; selection: { tiles: TileRef[] } | null
+  activeLayerId: string | null; layers: NodeHeader[]; selection: { tiles: TileRef[] } | null
 }
 
 async function pipe(data: BufferSource, t: CompressionStream | DecompressionStream) {
@@ -24,13 +34,31 @@ async function pipe(data: BufferSource, t: CompressionStream | DecompressionStre
 export const deflate = (d: Uint8ClampedArray) => pipe(new Uint8Array(d.buffer as ArrayBuffer, d.byteOffset, d.length), new CompressionStream('deflate'))
 export const inflate = (d: Uint8Array) => pipe(d as Uint8Array<ArrayBuffer>, new DecompressionStream('deflate'))
 
+/** Todas las superficies del documento, en un orden estable. */
+export function docSurfaces(doc: PigmentoDocument): TiledSurface[] {
+  const out: TiledSurface[] = []
+  for (const l of doc.allLayers()) { if (l.kind === 'raster') out.push(l.pixels); if (l.mask) out.push(l.mask) }
+  if (doc.selection) out.push(doc.selection)
+  return out
+}
+
 /** Encabezado del documento con los tiles que entrega `tileRef` (lo usan el archivo y el autoguardado). */
 export async function buildHeader(doc: PigmentoDocument, tileRef: (s: TiledSurface, key: number) => Promise<TileRef>): Promise<ProjectHeader> {
   const refs = (s: TiledSurface) => Promise.all([...s.tiles.keys()].map(k => tileRef(s, k)))
+  const node = async (l: Layer): Promise<NodeHeader> => {
+    const n: NodeHeader = {
+      kind: l.kind, id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blendMode: l.blendMode, locked: l.locked,
+      maskEnabled: l.maskEnabled, clipped: l.clipped, mask: l.mask ? { fill: l.mask.fill, tiles: await refs(l.mask) } : null,
+    }
+    if (l.kind === 'raster') { n.tiles = await refs(l.pixels); if (l.text) n.text = l.text }
+    if (l.kind === 'group') { n.children = await Promise.all(l.children.map(node)); n.passThrough = l.passThrough; n.expanded = l.expanded }
+    if (l.kind === 'adjustment') n.adjustment = l.adjustment
+    return n
+  }
   return {
     app: 'pigmento', version: PROJECT_VERSION, width: doc.width, height: doc.height, format: 'rgba8',
     activeLayerId: doc.activeLayerId,
-    layers: await Promise.all(doc.layers.map(async l => ({ id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blendMode: l.blendMode, locked: l.locked, tiles: await refs(l.pixels) }))),
+    layers: await Promise.all(doc.layers.map(node)),
     selection: doc.selection ? { tiles: await refs(doc.selection) } : null,
   }
 }
@@ -38,19 +66,18 @@ export async function buildHeader(doc: PigmentoDocument, tileRef: (s: TiledSurfa
 export async function saveProject(doc: PigmentoDocument): Promise<Blob> {
   const chunks: Uint8Array[] = []
   let offset = 0
-  // Comprimir en orden para que los offsets sean determinísticos
   const compressed = new Map<string, Uint8Array>()
-  const all: Promise<void>[] = []
-  for (const s of [...doc.layers.map(l => l.pixels), ...(doc.selection ? [doc.selection] : [])])
-    for (const [k, t] of s.tiles) all.push(deflate(t.data).then(c => { compressed.set(s.id + ':' + k, c) }))
-  await Promise.all(all)
+  await Promise.all(docSurfaces(doc).flatMap(s => [...s.tiles].map(([k, t]) => deflate(t.data).then(c => { compressed.set(s.id + ':' + k, c) }))))
+  // Los offsets se asignan en el orden en que buildHeader recorre (determinístico)
+  const order: Uint8Array[] = []
   const header = await buildHeader(doc, async (s, k) => {
     const c = compressed.get(s.id + ':' + k)!
-    chunks.push(c)
+    order.push(c)
     const ref: TileRef = [k, offset, c.length]
     offset += c.length
     return ref
   })
+  chunks.push(...order)
   const json = new TextEncoder().encode(JSON.stringify(header))
   const head = new Uint8Array(16)
   head.set(new TextEncoder().encode(MAGIC))
@@ -62,9 +89,38 @@ export async function saveProject(doc: PigmentoDocument): Promise<Blob> {
 
 export class ProjectError extends Error {}
 
-/** Valida el encabezado (forma, límites y tipos). */
+const fail = (m: string): never => { throw new ProjectError('Archivo de proyecto inválido: ' + m) }
+const isNum = (v: unknown, lo = -Infinity, hi = Infinity) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
+
+function checkRefs(t: unknown) {
+  if (!Array.isArray(t)) fail('tiles')
+  for (const r of t as unknown[]) if (!Array.isArray(r) || r.length !== 3 || !r.every(n => Number.isSafeInteger(n) && n >= 0)) fail('referencia de tile')
+}
+
+/** Valida un ajuste: tipo conocido y solo números/booleanos/listas numéricas en rangos razonables. */
+function checkAdjustment(a: unknown) {
+  if (!a || typeof a !== 'object' || !((a as { type: string }).type in ADJUSTMENT_LABELS)) fail('ajuste')
+  const walk = (v: unknown, depth: number): void => {
+    if (depth > 4) fail('ajuste')
+    if (typeof v === 'number') { if (!isNum(v, -1000, 1000)) fail('ajuste'); return }
+    if (typeof v === 'boolean' || typeof v === 'string') return
+    if (Array.isArray(v)) { if (v.length > 64) fail('ajuste'); v.forEach(x => walk(x, depth + 1)); return }
+    if (v && typeof v === 'object') { for (const x of Object.values(v)) walk(x, depth + 1); return }
+    fail('ajuste')
+  }
+  walk(a, 0)
+}
+
+function checkText(t: unknown) {
+  const o = t as Record<string, unknown>
+  if (!o || typeof o.text !== 'string' || o.text.length > 100_000 || typeof o.font !== 'string' || o.font.length > 200) fail('texto')
+  if (!isNum(o.x, -1e5, 1e5) || !isNum(o.y, -1e5, 1e5) || !isNum(o.size, 1, 5000)) fail('texto')
+  if (typeof o.bold !== 'boolean' || typeof o.italic !== 'boolean' || !['left', 'center', 'right'].includes(o.align as string)) fail('texto')
+  if (!Array.isArray(o.color) || o.color.length !== 3 || !o.color.every(c => isNum(c, 0, 255))) fail('texto')
+}
+
+/** Valida el encabezado (forma, límites y tipos). Acepta v1 (capas planas) y v2. */
 export function validateHeader(h: unknown): ProjectHeader {
-  const fail = (m: string): never => { throw new ProjectError('Archivo de proyecto inválido: ' + m) }
   if (!h || typeof h !== 'object') fail('encabezado')
   const o = h as Record<string, unknown>
   if (o.app !== 'pigmento') fail('no es un proyecto de Pigmento')
@@ -72,22 +128,32 @@ export function validateHeader(h: unknown): ProjectHeader {
   const side = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_SIDE
   if (!side(o.width) || !side(o.height)) fail('tamaño')
   if (o.format !== 'rgba8') fail('formato de píxel')
-  const refs = (t: unknown) => {
-    if (!Array.isArray(t)) fail('tiles')
-    for (const r of t as unknown[]) if (!Array.isArray(r) || r.length !== 3 || !r.every(n => Number.isSafeInteger(n) && n >= 0)) fail('referencia de tile')
-  }
   if (!Array.isArray(o.layers)) fail('capas')
   const ids = new Set<string>()
-  for (const l of o.layers as Record<string, unknown>[]) {
-    if (!l || typeof l.id !== 'string' || ids.has(l.id) || typeof l.name !== 'string') fail('capa')
+  let count = 0
+  const node = (l: Record<string, unknown>, depth: number) => {
+    if (depth > 32 || ++count > 10_000) fail('demasiadas capas')
+    if (!l || typeof l.id !== 'string' || ids.has(l.id) || typeof l.name !== 'string' || l.name.length > 1000) fail('capa')
     ids.add(l.id as string)
-    if (typeof l.visible !== 'boolean' || typeof l.locked !== 'boolean') fail('capa')
-    if (typeof l.opacity !== 'number' || !(l.opacity >= 0 && l.opacity <= 1)) fail('opacidad')
+    if (o.version === 1) Object.assign(l, { kind: 'raster', maskEnabled: true, clipped: false, mask: null })
+    if (typeof l.visible !== 'boolean' || typeof l.locked !== 'boolean' || typeof l.maskEnabled !== 'boolean' || typeof l.clipped !== 'boolean') fail('capa')
+    if (!isNum(l.opacity, 0, 1)) fail('opacidad')
     if (!BLEND_MODES.some(b => b.id === l.blendMode)) fail('modo de fusión')
-    refs(l.tiles)
+    if (l.mask !== null) {
+      const m = l.mask as Record<string, unknown>
+      if (!m || (m.fill !== 0 && m.fill !== 255)) fail('máscara')
+      checkRefs(m.tiles)
+    }
+    if (l.kind === 'raster') { checkRefs(l.tiles); if (l.text !== undefined) checkText(l.text) }
+    else if (l.kind === 'group') {
+      if (!Array.isArray(l.children) || typeof l.passThrough !== 'boolean' || typeof l.expanded !== 'boolean') fail('grupo')
+      for (const c of l.children as Record<string, unknown>[]) node(c, depth + 1)
+    } else if (l.kind === 'adjustment') checkAdjustment(l.adjustment)
+    else fail('tipo de capa')
   }
+  for (const l of o.layers as Record<string, unknown>[]) node(l, 0)
   if (o.selection !== null && (typeof o.selection !== 'object' || !o.selection)) fail('selección')
-  if (o.selection) refs((o.selection as Record<string, unknown>).tiles)
+  if (o.selection) checkRefs((o.selection as Record<string, unknown>).tiles)
   if (o.activeLayerId !== null && !ids.has(o.activeLayerId as string)) fail('capa activa')
   return o as unknown as ProjectHeader
 }
@@ -95,21 +161,27 @@ export function validateHeader(h: unknown): ProjectHeader {
 /** Arma el documento desde un encabezado validado; `readTile` devuelve los bytes comprimidos. */
 export async function docFromHeader(h: ProjectHeader, readTile: (ref: TileRef) => Promise<Uint8Array>): Promise<PigmentoDocument> {
   const doc = new PigmentoDocument(h.width, h.height)
-  const load = async (refs: TileRef[], channels: 1 | 4) => {
-    const s = new TiledSurface(channels)
+  const load = async (refs: TileRef[], channels: 1 | 4, fill = 0) => {
+    const s = new TiledSurface(channels, fill)
     await Promise.all(refs.map(async ref => {
       const [key] = ref
-      const tx = keyTx(key), ty = keyTy(key)
-      if (Math.abs(tx) > 4096 || Math.abs(ty) > 4096) throw new ProjectError('Archivo de proyecto inválido: tile fuera de rango')
+      if (Math.abs(keyTx(key)) > 4096 || Math.abs(keyTy(key)) > 4096) throw new ProjectError('Archivo de proyecto inválido: tile fuera de rango')
       const raw = await inflate(await readTile(ref)).catch(() => { throw new ProjectError('Archivo de proyecto dañado: no se pudo descomprimir un tile') })
       if (raw.length !== TILE * TILE * channels) throw new ProjectError('Archivo de proyecto dañado: tile de tamaño incorrecto')
       s.tiles.set(key, { data: new Uint8ClampedArray(raw.buffer, raw.byteOffset, raw.length), version: nextVersion() })
     }))
     return s
   }
-  doc.layers = await Promise.all(h.layers.map(async (l): Promise<Layer> => ({
-    kind: 'raster', id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blendMode: l.blendMode, locked: l.locked, pixels: await load(l.tiles, 4),
-  })))
+  const node = async (n: NodeHeader): Promise<Layer> => {
+    const common = {
+      id: n.id, name: n.name, visible: n.visible, opacity: n.opacity, blendMode: n.blendMode, locked: n.locked,
+      maskEnabled: n.maskEnabled, clipped: n.clipped, mask: n.mask ? await load(n.mask.tiles, 1, n.mask.fill) : null,
+    }
+    if (n.kind === 'group') return { ...common, kind: 'group', children: await Promise.all(n.children!.map(node)), passThrough: n.passThrough!, expanded: n.expanded! }
+    if (n.kind === 'adjustment') return { ...common, kind: 'adjustment', adjustment: n.adjustment! }
+    return { ...common, kind: 'raster', pixels: await load(n.tiles!, 4), ...(n.text ? { text: n.text } : {}) }
+  }
+  doc.layers = await Promise.all(h.layers.map(node))
   doc.activeLayerId = h.activeLayerId
   doc.selection = h.selection ? await load(h.selection.tiles, 1) : null
   return doc

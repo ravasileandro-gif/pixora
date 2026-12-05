@@ -120,3 +120,25 @@ export function maskAt(sel: TiledSurface | null, x: number, y: number) {
   const t = sel.tiles.get(tileKey(Math.floor(x / TILE), Math.floor(y / TILE)))
   return t ? t.data[(y - Math.floor(y / TILE) * TILE) * TILE + (x - Math.floor(x / TILE) * TILE)]! : 0
 }
+
+/** Máscara (1 canal) desde un buffer del tamaño de `r`. */
+export function maskFromBuffer(buf: ArrayLike<number>, r: Rect): TiledSurface {
+  const s = new TiledSurface(1)
+  s.writeRect(r, buf instanceof Uint8ClampedArray ? buf : Uint8ClampedArray.from(buf), new TileRecorder())
+  return s
+}
+
+/** Invierte la selección dentro del documento. Sin selección no hace nada (como en Photoshop). */
+export function invertSelection(sel: TiledSurface | null, w: number, h: number): TiledSurface | null {
+  if (!sel) return null
+  const r = { x: 0, y: 0, w, h }, buf = sel.readRect(r)
+  for (let i = 0; i < buf.length; i++) buf[i] = 255 - buf[i]!
+  const out = maskFromBuffer(buf, r)
+  return isEmptyMask(out) ? null : out
+}
+
+/** Varita mágica: máscara de los píxeles parecidos al de (x, y) en `src` (RGBA del documento). */
+export function magicWand(src: Uint8ClampedArray, w: number, h: number, x: number, y: number, tolerance: number, contiguous: boolean,
+  flood: (src: Uint8ClampedArray, w: number, h: number, x: number, y: number, t: number, c: boolean) => Uint8Array): TiledSurface {
+  return maskFromBuffer(flood(src, w, h, x, y, tolerance, contiguous), { x: 0, y: 0, w, h })
+}

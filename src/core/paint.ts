@@ -85,14 +85,21 @@ export class Stroke {
         if (c <= cov[i]!) continue
         cov[i] = c
         d ??= this.rec.mutable(this.surface, tx, ty)
-        writePixel(d, before, i * 4, c * o.opacity * (sel ? sel[i]! / 255 : 1), o)
+        writePixel(d, before, i, c * o.opacity * (sel ? sel[i]! / 255 : 1), o, this.surface)
       }
       if (d) dirty.add(key)
     })
   }
 }
 
-function writePixel(d: TileData, before: TileData | null, p: number, a: number, o: BrushOptions) {
+/** Escribe el píxel i mezclando su estado previo con el color a cobertura a. En máscaras (1 canal) pinta el gris del color. */
+function writePixel(d: TileData, before: TileData | null, i: number, a: number, o: BrushOptions, s: TiledSurface) {
+  if (s.channels === 1) {
+    const b = before ? before[i]! : s.fill, v = 0.3 * o.color[0] + 0.59 * o.color[1] + 0.11 * o.color[2]
+    d[i] = b + (v - b) * a
+    return
+  }
+  const p = i * 4
   const br = before ? before[p]! : 0, bg = before ? before[p + 1]! : 0, bb = before ? before[p + 2]! : 0
   const ba = before ? before[p + 3]! / 255 : 0
   if (o.erase) {
@@ -130,7 +137,7 @@ export function fillMasked(surface: TiledSurface, rec: TileRecorder, r: Rect, ma
       const a = (m / 255) * opacity * (sel ? sel[i]! / 255 : 1)
       if (a <= 0) continue
       d ??= rec.mutable(surface, tx, ty)
-      writePixel(d, before, i * 4, a, o)
+      writePixel(d, before, i, a, o, surface)
     }
     if (d) dirty.add(key)
   })

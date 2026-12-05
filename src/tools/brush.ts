@@ -1,6 +1,6 @@
 import { commitPixels } from '../core/commands'
 import { Stroke } from '../core/paint'
-import { editableLayer, type Tool, type ToolContext, type ToolPointer } from './types'
+import { editTarget, type Tool, type ToolContext, type ToolPointer } from './types'
 
 interface Cfg { id: string; label: string; shortcut: string; icon: string; erase: boolean; aliased: boolean; history: string }
 
@@ -33,9 +33,12 @@ function makeBrushTool(cfg: Cfg): Tool {
     defaults: { size: cfg.aliased ? 4 : 30, hardness: cfg.erase ? 100 : 80, opacity: 100, pressureSize: true, pressureOpacity: false },
 
     pointerDown(e, ctx) {
-      const layer = editableLayer(ctx)
-      if (!layer) return
-      stroke = new Stroke(layer.pixels, opts(ctx), ctx.doc.selection, ctx.doc.bounds)
+      const t = editTarget(ctx)
+      if (!t) return
+      const o = opts(ctx)
+      // En una máscara se pinta en gris: el borrador pinta con el color de fondo, como en Photoshop
+      if (t.isMask && o.erase) { o.erase = false; o.color = ctx.bg }
+      stroke = new Stroke(t.surface, o, ctx.doc.selection, ctx.doc.bounds)
       ctx.doc.emit({ tiles: stroke.addPoint(e.x, e.y, e.pressure) })
     },
     pointerMove(e: ToolPointer, ctx) {

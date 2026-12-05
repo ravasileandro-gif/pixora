@@ -2,14 +2,15 @@ import { commitPixels } from '../core/commands'
 import { fillMasked, floodMask, type RGB } from '../core/paint'
 import { TileRecorder } from '../core/surface'
 import { Viewport } from '../render/viewport'
-import { editableLayer, type Tool, type ToolContext, type ToolPointer } from './types'
+import { editTarget, type Tool, type ToolContext, type ToolPointer } from './types'
 
 /** Cuentagotas: clic toma el color frontal; Alt+clic, el de fondo. */
 export const eyedropperTool: Tool = (() => {
   const sample = (e: ToolPointer, ctx: ToolContext) => {
     const x = Math.floor(e.x), y = Math.floor(e.y)
     if (x < 0 || y < 0 || x >= ctx.doc.width || y >= ctx.doc.height) return
-    const c = ctx.options.sample === 'layer' ? ctx.doc.activeLayer?.pixels.getPixel(x, y) ?? [0, 0, 0, 0] : ctx.readComposite(x, y)
+    const al = ctx.doc.activeLayer
+    const c = ctx.options.sample === 'layer' && al?.kind === 'raster' ? al.pixels.getPixel(x, y) : ctx.readComposite(x, y)
     if (c[3] === 0) { ctx.status('Píxel transparente: el color no cambia.'); return }
     const rgb: RGB = [c[0]!, c[1]!, c[2]!]
     if (e.alt) ctx.setBg(rgb)
@@ -39,14 +40,14 @@ export const bucketTool: Tool = {
   ],
   defaults: { tolerance: 32, opacity: 100, contiguous: true, allLayers: false },
   pointerDown(e, ctx) {
-    const layer = editableLayer(ctx)
-    if (!layer) return
+    const t = editTarget(ctx)
+    if (!t) return
     const doc = ctx.doc, x = Math.floor(e.x), y = Math.floor(e.y)
     if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) return
-    const src = ctx.options.allLayers ? ctx.readCompositeAll() : layer.pixels.readRect(doc.bounds)
+    const src = ctx.options.allLayers || t.isMask ? ctx.readCompositeAll() : t.surface.readRect(doc.bounds)
     const mask = floodMask(src, doc.width, doc.height, x, y, Number(ctx.options.tolerance), Boolean(ctx.options.contiguous))
     const rec = new TileRecorder()
-    const tiles = fillMasked(layer.pixels, rec, doc.bounds, mask, doc.selection, ctx.fg, Number(ctx.options.opacity) / 100)
+    const tiles = fillMasked(t.surface, rec, doc.bounds, mask, doc.selection, ctx.fg, Number(ctx.options.opacity) / 100)
     doc.emit({ tiles })
     commitPixels(doc, 'Bote de pintura', rec)
   },

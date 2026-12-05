@@ -48,12 +48,12 @@ export class TileRecorder {
     const tile = s.tiles.get(key)
     if (!m.has(key)) {
       m.set(key, tile ? tile.data : null)
-      const data = tile ? tile.data.slice() : new Uint8ClampedArray(TILE * TILE * s.channels)
+      const data = tile ? tile.data.slice() : s.blankTile()
       s.tiles.set(key, { data, version: nextVersion() })
       return data
     }
     if (!tile) { // tocado y después borrado dentro de la misma operación
-      const data = new Uint8ClampedArray(TILE * TILE * s.channels)
+      const data = s.blankTile()
       s.tiles.set(key, { data, version: nextVersion() })
       return data
     }
@@ -75,7 +75,16 @@ export class TiledSurface {
   readonly id = 's' + surfaceCounter++
   readonly tiles = new Map<number, Tile>()
   readonly channels: Channels
-  constructor(channels: Channels = 4) { this.channels = channels }
+  /** Valor de los tiles que no existen: 0 en capas y selección; 255 en máscaras de capa ("mostrar todo"). */
+  readonly fill: number
+  constructor(channels: Channels = 4, fill = 0) { this.channels = channels; this.fill = fill }
+
+  /** Tile nuevo con el valor de relleno. */
+  blankTile(): TileData {
+    const d = new Uint8ClampedArray(TILE * TILE * this.channels)
+    if (this.fill) d.fill(this.fill)
+    return d
+  }
 
   get(tx: number, ty: number): Tile | undefined { return this.tiles.get(tileKey(tx, ty)) }
 
@@ -89,7 +98,7 @@ export class TiledSurface {
     const t = this.get(Math.floor(x / TILE), Math.floor(y / TILE))
     const c = this.channels
     const o = ((y - Math.floor(y / TILE) * TILE) * TILE + (x - Math.floor(x / TILE) * TILE)) * c
-    for (let i = 0; i < c; i++) out[i] = t ? t.data[o + i]! : 0
+    for (let i = 0; i < c; i++) out[i] = t ? t.data[o + i]! : this.fill
     out.length = c
     return out
   }
@@ -97,6 +106,7 @@ export class TiledSurface {
   /** Copia un rectángulo a un buffer contiguo (fila por fila). Lo que no existe vale 0. */
   readRect(r: Rect): Uint8ClampedArray {
     const c = this.channels, out = new Uint8ClampedArray(r.w * r.h * c)
+    if (this.fill) out.fill(this.fill)
     tilesInRect(r, (tx, ty) => {
       const t = this.get(tx, ty)
       if (!t) return
@@ -114,7 +124,7 @@ export class TiledSurface {
     const c = this.channels
     tilesInRect(r, (tx, ty) => {
       const ir = intersect(r, { x: tx * TILE, y: ty * TILE, w: TILE, h: TILE })
-      if (skipEmpty && !this.get(tx, ty) && isEmpty(data, r, ir, c)) return
+      if (skipEmpty && !this.fill && !this.get(tx, ty) && isEmpty(data, r, ir, c)) return
       const d = rec.mutable(this, tx, ty)
       for (let y = ir.y; y < ir.y + ir.h; y++) {
         const src = ((y - r.y) * r.w + (ir.x - r.x)) * c
@@ -125,7 +135,7 @@ export class TiledSurface {
 
   /** Copia superficial: comparte los arrays (que son inmutables por la invariante). */
   clone(): TiledSurface {
-    const s = new TiledSurface(this.channels)
+    const s = new TiledSurface(this.channels, this.fill)
     for (const [k, t] of this.tiles) s.tiles.set(k, { data: t.data, version: t.version })
     return s
   }
@@ -154,7 +164,7 @@ function isEmpty(data: Uint8ClampedArray, r: Rect, ir: Rect, c: number) {
 
 /** Devuelve una superficie nueva desplazada (dx, dy) enteros. Los arrays nuevos son propios. */
 export function translateSurface(s: TiledSurface, dx: number, dy: number): TiledSurface {
-  const out = new TiledSurface(s.channels)
+  const out = new TiledSurface(s.channels, s.fill)
   const rec = new TileRecorder()
   for (const [k, t] of s.tiles) {
     const r = { x: keyTx(k) * TILE + dx, y: keyTy(k) * TILE + dy, w: TILE, h: TILE }
@@ -175,7 +185,7 @@ export function clipSurface(s: TiledSurface, r: Rect, rec: TileRecorder) {
     const d = rec.mutable(s, tx, ty)
     for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
       const px = tr.x + x, py = tr.y + y
-      if (px < ir.x || px >= ir.x + ir.w || py < ir.y || py >= ir.y + ir.h) d.fill(0, (y * TILE + x) * c, (y * TILE + x + 1) * c)
+      if (px < ir.x || px >= ir.x + ir.w || py < ir.y || py >= ir.y + ir.h) d.fill(s.fill, (y * TILE + x) * c, (y * TILE + x + 1) * c)
     }
   }
 }

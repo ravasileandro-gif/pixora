@@ -1,11 +1,14 @@
 // Une documento, render, herramientas, E/S y autoguardado. No usa React: la UI se suscribe con
 // useSyncExternalStore (subscribe + version) y llama a estos métodos.
 
-import { addLayer, commitPixels, deleteLayer, duplicateLayer, moveLayer, setLayerProps, setSelection } from '../core/commands'
-import { PigmentoDocument, newRasterLayer, type DocChange } from '../core/document'
+import { ADJUSTMENT_LABELS, defaultAdjustment, type Adjustment, type AdjustmentType } from '../core/adjust'
+import { addLayer, commitPixels, deleteLayer, duplicateLayer, groupLayer, maskFromSelection, moveLayer, moveLayerTo, replaceSurfaces, revertPixels, setActiveLayer, setAdjustment, setLayerMask, setLayerProps, setSelection, ungroup } from '../core/commands'
+import { PigmentoDocument, newAdjustmentLayer, newGroup, newRasterLayer, type DocChange, type EditTarget } from '../core/document'
 import { fillMasked, type RGB } from '../core/paint'
-import { fullMask } from '../core/selection'
-import { TileRecorder } from '../core/surface'
+import { contentBounds, fullMask, invertSelection, isEmptyMask, maskFromBuffer } from '../core/selection'
+import { TileRecorder, TiledSurface, intersect } from '../core/surface'
+import { FILTERS, type FilterName } from '../filters'
+import { FilterWorker } from './filter-worker'
 import { Autosave, autosaveSupported } from '../io/autosave'
 import { decodeImage, docFromImage, encodeImage, type ExportType } from '../io/image'
 import { loadProject, saveProject } from '../io/project'
@@ -166,39 +169,146 @@ export class Editor {
   resetColors() { this.fg = [0, 0, 0]; this.bg = [255, 255, 255]; this.bump() }
 
   newLayer() {
-    const n = this.doc.layers.length + 1
+    const n = this.doc.allLayers().filter(l => l.kind === 'raster').length + 1
     addLayer(this.doc, newRasterLayer('Capa ' + n))
   }
-  duplicateLayer() { if (this.doc.activeLayerId) duplicateLayer(this.doc, this.doc.activeLayerId, newRasterLayer) }
+  newGroup() { addLayer(this.doc, newGroup('Grupo ' + (this.doc.allLayers().filter(l => l.kind === 'group').length + 1)), undefined, 'Nuevo grupo') }
+  newAdjustment(type: AdjustmentType) { addLayer(this.doc, newAdjustmentLayer(ADJUSTMENT_LABELS[type], defaultAdjustment(type)), undefined, 'Nueva capa de ajuste') }
+  setAdjustment(id: string, adj: Adjustment) { setAdjustment(this.doc, id, adj) }
+  duplicateLayer() { if (this.doc.activeLayerId) duplicateLayer(this.doc, this.doc.activeLayerId) }
   deleteLayer() {
     if (!this.doc.activeLayerId) return
-    if (this.doc.layers.length === 1) { this.status('El documento tiene que tener al menos una capa.'); return }
+    if (this.doc.allLayers().length === 1) { this.status('El documento tiene que tener al menos una capa.'); return }
     deleteLayer(this.doc, this.doc.activeLayerId)
   }
   moveLayer(id: string, to: number) { moveLayer(this.doc, id, to) }
+  /** Arrastrar en el panel: soltar `id` junto a `targetId` (encima o debajo) o adentro de un grupo. */
+  dropLayer(id: string, targetId: string, where: 'above' | 'below' | 'inside') {
+    const t = this.doc.locate(targetId)
+    if (!t || id === targetId) return
+    if (where === 'inside' && t.layer.kind === 'group') moveLayerTo(this.doc, id, t.layer.children, t.layer.children.length)
+    else moveLayerTo(this.doc, id, t.list, where === 'above' ? t.index + 1 : t.index)
+  }
+  groupActive() { if (this.doc.activeLayerId) groupLayer(this.doc, this.doc.activeLayerId) }
+  ungroupActive() { const l = this.doc.activeLayer; if (l?.kind === 'group') ungroup(this.doc, l.id) }
   setLayer(id: string, props: Parameters<typeof setLayerProps>[2], label?: string) { setLayerProps(this.doc, id, props, label) }
-  selectLayer(id: string) { this.doc.activeLayerId = id; this.bump() }
+  selectLayer(id: string, target: EditTarget = 'pixels') { setActiveLayer(this.doc, id, target) }
+  toggleClip() {
+    const l = this.doc.activeLayer
+    if (l) this.setLayer(l.id, { clipped: !l.clipped }, l.clipped ? 'Soltar máscara de recorte' : 'Crear máscara de recorte')
+  }
+
+  addMask(kind: 'reveal' | 'hide' | 'selection') {
+    const l = this.doc.activeLayer
+    if (!l) return
+    if (l.mask) { this.status('La capa ya tiene máscara.'); return }
+    if (kind === 'selection' && !this.doc.selection) { this.status('No hay selección.'); return }
+    const m = kind === 'selection' ? maskFromSelection(this.doc.selection!) : new TiledSurface(1, kind === 'reveal' ? 255 : 0)
+    setLayerMask(this.doc, l.id, m, kind === 'hide' ? 'Máscara: ocultar todo' : kind === 'selection' ? 'Máscara desde selección' : 'Máscara: mostrar todo')
+  }
+  deleteMask() { const l = this.doc.activeLayer; if (l?.mask) setLayerMask(this.doc, l.id, null, 'Eliminar máscara') }
+  /** Aplica la máscara a los píxeles (multiplica el alfa) y la quita. */
+  applyMask() {
+    const l = this.doc.activeLayer
+    if (!l || l.kind !== 'raster' || !l.mask) return
+    const r = l.pixels.tileBounds()
+    const after = l.pixels.clone()
+    if (r) {
+      const px = after.readRect(r), m = l.mask.readRect(r)
+      for (let i = 0; i < m.length; i++) px[i * 4 + 3] = (px[i * 4 + 3]! * m[i]!) / 255
+      after.writeRect(r, px, new TileRecorder(), false)
+    }
+    replaceSurfaces(this.doc, 'Aplicar máscara', [{ layer: l, field: 'pixels', before: l.pixels, after }, { layer: l, field: 'mask', before: l.mask, after: null }])
+    this.doc.editTarget = 'pixels'
+  }
 
   selectAll() { setSelection(this.doc, fullMask(this.doc.width, this.doc.height), 'Seleccionar todo') }
   deselect() { if (this.doc.selection) setSelection(this.doc, null, 'Deseleccionar') }
+  invertSelection() {
+    if (!this.doc.selection) { this.status('No hay selección para invertir.'); return }
+    setSelection(this.doc, invertSelection(this.doc.selection, this.doc.width, this.doc.height), 'Invertir selección')
+  }
+  /** Expandir, contraer o calar la selección (en el worker). */
+  async modifySelection(kind: 'expand' | 'contract' | 'feather', radius: number) {
+    const sel = this.doc.selection
+    if (!sel) { this.status('No hay selección.'); return }
+    const r = this.doc.bounds
+    const img = { w: r.w, h: r.h, c: 1 as const, data: sel.readRect(r) }
+    this.status('Procesando selección…')
+    const out = kind === 'feather' ? await this.filters.run({ kind: 'feather', img, radius }) : await this.filters.run({ kind: 'grow', img, radius: kind === 'expand' ? radius : -radius })
+    const m = maskFromBuffer(out.data, r)
+    setSelection(this.doc, isEmptyMask(m) ? null : m, { expand: 'Expandir selección', contract: 'Contraer selección', feather: 'Calar selección' }[kind])
+    this.status('')
+  }
 
-  /** Borra lo seleccionado en la capa activa (Supr). */
+  /** Borra lo seleccionado en lo que se edita (Supr). */
   clearSelected() {
-    const l = this.doc.activeLayer
-    if (!l || l.locked) return
+    const t = this.doc.editSurface()
+    if (!t || t.layer.locked) return
     if (!this.doc.selection) { this.status('No hay selección.'); return }
     const rec = new TileRecorder()
-    this.doc.emit({ tiles: fillMasked(l.pixels, rec, this.doc.bounds, null, this.doc.selection, [0, 0, 0], 1, true) })
+    // En una máscara, «borrar» es pintar con el color de fondo
+    this.doc.emit({ tiles: t.isMask ? fillMasked(t.surface, rec, this.doc.bounds, null, this.doc.selection, this.bg, 1) : fillMasked(t.surface, rec, this.doc.bounds, null, this.doc.selection, [0, 0, 0], 1, true) })
     commitPixels(this.doc, 'Borrar', rec)
   }
 
   /** Rellena la selección (o toda la capa) con el color frontal o de fondo. */
   fill(which: 'fg' | 'bg') {
-    const l = this.doc.activeLayer
-    if (!l || l.locked) return
+    const t = this.doc.editSurface()
+    if (!t || t.layer.locked) return
     const rec = new TileRecorder()
-    this.doc.emit({ tiles: fillMasked(l.pixels, rec, this.doc.bounds, null, this.doc.selection, which === 'fg' ? this.fg : this.bg, 1) })
+    this.doc.emit({ tiles: fillMasked(t.surface, rec, this.doc.bounds, null, this.doc.selection, which === 'fg' ? this.fg : this.bg, 1) })
     commitPixels(this.doc, 'Rellenar', rec)
+  }
+
+  // ---------- filtros con vista previa ----------
+  readonly filters = new FilterWorker()
+  private filterSession: { name: FilterName; rec: TileRecorder; run: number } | null = null
+
+  canFilter() { const t = this.doc.editSurface(); return !!t && !t.layer.locked }
+
+  /** Aplica el filtro como vista previa (reemplaza la anterior). */
+  async previewFilter(name: FilterName, params: Record<string, unknown>) {
+    const t = this.doc.editSurface()
+    if (!t) throw new Error('No hay qué filtrar en la capa activa.')
+    const s = this.filterSession ?? { name, rec: new TileRecorder(), run: 0 }
+    this.filterSession = s
+    const run = ++s.run
+    const margin = FILTERS[name].margin(params as never)
+    const sel = this.doc.selection
+    const sb = sel ? contentBounds(sel) : null
+    const area = sb ? intersect(this.doc.bounds, { x: sb.x - margin, y: sb.y - margin, w: sb.w + 2 * margin, h: sb.h + 2 * margin }) : this.doc.bounds
+    if (area.w <= 0 || area.h <= 0) return
+    const c = t.surface.channels
+    const before = (() => { // estado sin vista previa
+      const tmp = new TiledSurface(c, t.surface.fill)
+      for (const k of t.surface.tiles.keys()) { const b = s.rec.before(t.surface, k); if (b) tmp.tiles.set(k, { data: b, version: 0 }) }
+      for (const [k, b] of s.rec.entries.get(t.surface) ?? []) { if (b) tmp.tiles.set(k, { data: b, version: 0 }); else tmp.tiles.delete(k) }
+      return tmp.readRect(area)
+    })()
+    const out = await this.filters.filter(name, params, { w: area.w, h: area.h, c, data: before.slice() })
+    if (run !== s.run || this.filterSession !== s) return // llegó otra vista previa o se canceló
+    const res = out.data
+    if (sel) { // mezclar con la selección
+      const m = sel.readRect(area)
+      for (let i = 0; i < m.length; i++) for (let ch = 0; ch < c; ch++) {
+        const j = i * c + ch
+        res[j] = before[j]! + (res[j]! - before[j]!) * (m[i]! / 255)
+      }
+    }
+    revertPixels(this.doc, s.rec)
+    t.surface.writeRect(area, res, s.rec)
+    this.doc.emit(t.isMask ? { all: true } : { tiles: [...(s.rec.entries.get(t.surface)?.keys() ?? [])] })
+  }
+  commitFilter(label: string) {
+    const s = this.filterSession
+    this.filterSession = null
+    if (s) commitPixels(this.doc, label, s.rec)
+  }
+  cancelFilter() {
+    const s = this.filterSession
+    this.filterSession = null
+    if (s) revertPixels(this.doc, s.rec)
   }
 
   zoomStep(dir: 1 | -1) {

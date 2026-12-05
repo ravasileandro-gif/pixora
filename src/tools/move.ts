@@ -1,45 +1,59 @@
-import { replaceSurfaces } from '../core/commands'
+import { replaceSurfaces, type SurfaceSwap } from '../core/commands'
 import type { Layer } from '../core/document'
 import { cutMask, maskedCopy, overSurface, unionKeys } from '../core/ops'
 import { translateSurface, type TiledSurface } from '../core/surface'
-import { editableLayer, type Tool, type ToolContext } from './types'
+import type { Tool, ToolContext } from './types'
 
-interface MoveState {
-  layer: Layer
-  original: TiledSurface
-  selBefore: TiledSurface | null
-  cut: TiledSurface | null
-  float: TiledSurface | null
-  start: [number, number]
-  dx: number
-  dy: number
+interface Item { layer: Layer; field: 'pixels' | 'mask'; original: TiledSurface; cut: TiledSurface | null; float: TiledSurface | null }
+interface MoveState { items: Item[]; selBefore: TiledSurface | null; start: [number, number]; dx: number; dy: number }
+
+const get = (it: Item) => it.field === 'pixels' && it.layer.kind === 'raster' ? it.layer.pixels : it.layer.mask!
+const set = (it: Item, s: TiledSurface) => { if (it.field === 'pixels' && it.layer.kind === 'raster') it.layer.pixels = s; else it.layer.mask = s }
+
+/** Superficies que se mueven: píxeles y máscara (vinculadas, como en Photoshop); en un grupo, todo su contenido. */
+function collect(l: Layer, out: Item[] = []): Item[] {
+  if (l.kind === 'raster') out.push({ layer: l, field: 'pixels', original: l.pixels, cut: null, float: null })
+  if (l.mask) out.push({ layer: l, field: 'mask', original: l.mask, cut: null, float: null })
+  if (l.kind === 'group') for (const c of l.children) collect(c, out)
+  return out
 }
 
-/** Mueve la capa activa, o solo lo seleccionado (y la selección con él). */
+/** Mueve la capa activa, o solo lo seleccionado de lo que se edita (y la selección con él). */
 export const moveTool: Tool = (() => {
   let st: MoveState | null = null
   let raf = 0
 
   const begin = (ctx: ToolContext, x: number, y: number): MoveState | null => {
-    const layer = editableLayer(ctx)
-    if (!layer) return null
-    const sel = ctx.doc.selection
-    return { layer, original: layer.pixels, selBefore: sel, cut: sel ? cutMask(layer.pixels, sel) : null, float: sel ? maskedCopy(layer.pixels, sel) : null, start: [x, y], dx: 0, dy: 0 }
+    const l = ctx.doc.activeLayer
+    if (!l) return null
+    if (l.locked) { ctx.status('La capa está bloqueada.'); return null }
+    let sel = ctx.doc.selection
+    const t = ctx.doc.editSurface()
+    let items: Item[]
+    // Con selección se mueve solo lo seleccionado de los píxeles; en máscaras y grupos se mueve todo
+    if (sel && t && !t.isMask) items = [{ layer: t.layer, field: 'pixels', original: t.surface, cut: cutMask(t.surface, sel), float: maskedCopy(t.surface, sel) }]
+    else { items = collect(l); sel = null }
+    if (!items.length) return null
+    return { items, selBefore: sel, start: [x, y], dx: 0, dy: 0 }
   }
 
   const preview = (ctx: ToolContext, s: MoveState) => {
-    const prev = s.layer.pixels, prevSel = ctx.doc.selection
-    if (s.float && s.cut && s.selBefore) {
-      s.layer.pixels = overSurface(s.cut, translateSurface(s.float, s.dx, s.dy))
-      ctx.doc.selection = translateSurface(s.selBefore, s.dx, s.dy)
-    } else s.layer.pixels = translateSurface(s.original, s.dx, s.dy)
-    ctx.doc.emit({ tiles: unionKeys(prev, s.layer.pixels), selection: prevSel !== ctx.doc.selection })
+    const keys = new Set<number>()
+    const prevSel = ctx.doc.selection
+    for (const it of s.items) {
+      for (const k of get(it).tiles.keys()) keys.add(k)
+      set(it, it.float && it.cut ? overSurface(it.cut, translateSurface(it.float, s.dx, s.dy)) : translateSurface(it.original, s.dx, s.dy))
+      for (const k of get(it).tiles.keys()) keys.add(k)
+    }
+    if (s.selBefore) ctx.doc.selection = translateSurface(s.selBefore, s.dx, s.dy)
+    const masks = s.items.some(it => it.field === 'mask' || it.layer.kind !== 'raster')
+    ctx.doc.emit({ tiles: keys, all: masks, selection: prevSel !== ctx.doc.selection })
   }
 
   const finish = (ctx: ToolContext, s: MoveState) => {
     if (!s.dx && !s.dy) return
-    replaceSurfaces(ctx.doc, 'Mover', [{ layer: s.layer, before: s.original, after: s.layer.pixels }],
-      s.selBefore ? { before: s.selBefore, after: ctx.doc.selection } : undefined, undefined, true)
+    const swaps: SurfaceSwap[] = s.items.map(it => ({ layer: it.layer, field: it.field, before: it.original, after: get(it) }))
+    replaceSurfaces(ctx.doc, 'Mover', swaps, s.selBefore ? { before: s.selBefore, after: ctx.doc.selection } : undefined, undefined, true)
   }
 
   return {
@@ -65,10 +79,10 @@ export const moveTool: Tool = (() => {
     cancel(ctx) {
       if (!st) return
       cancelAnimationFrame(raf); raf = 0
-      const cur = st.layer.pixels
-      st.layer.pixels = st.original
+      const keys = unionKeys(...st.items.map(get), ...st.items.map(it => it.original))
+      for (const it of st.items) set(it, it.original)
       ctx.doc.selection = st.selBefore
-      ctx.doc.emit({ tiles: unionKeys(cur, st.original), selection: true })
+      ctx.doc.emit({ tiles: keys, selection: true, all: true })
       st = null
     },
     key(e, ctx) {

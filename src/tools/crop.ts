@@ -1,5 +1,5 @@
-import { replaceSurfaces } from '../core/commands'
-import { TileRecorder, clipSurface, translateSurface } from '../core/surface'
+import { replaceSurfaces, type SurfaceSwap } from '../core/commands'
+import { TileRecorder, clipSurface, translateSurface, type TiledSurface } from '../core/surface'
 import type { Tool, ToolContext } from './types'
 
 /** Recortar: arrastrar define el área (puede salir del lienzo y lo agranda). Enter aplica, Esc cancela. */
@@ -18,11 +18,16 @@ export const cropTool: Tool = (() => {
     const r = norm()
     if (!r) return
     const doc = ctx.doc, del = Boolean(ctx.options.deletePixels)
-    const swaps = doc.layers.map(layer => {
-      const after = translateSurface(layer.pixels, -r.x, -r.y)
+    const shift = (src: TiledSurface) => {
+      const after = translateSurface(src, -r.x, -r.y)
       if (del) clipSurface(after, { x: 0, y: 0, w: r.w, h: r.h }, new TileRecorder())
-      return { layer, before: layer.pixels, after }
-    })
+      return after
+    }
+    const swaps: SurfaceSwap[] = []
+    for (const layer of doc.allLayers()) {
+      if (layer.kind === 'raster') swaps.push({ layer, field: 'pixels', before: layer.pixels, after: shift(layer.pixels) })
+      if (layer.mask) swaps.push({ layer, field: 'mask', before: layer.mask, after: shift(layer.mask) })
+    }
     let sel = doc.selection ? translateSurface(doc.selection, -r.x, -r.y) : null
     if (sel) clipSurface(sel, { x: 0, y: 0, w: r.w, h: r.h }, new TileRecorder())
     if (sel && sel.tiles.size === 0) sel = null
