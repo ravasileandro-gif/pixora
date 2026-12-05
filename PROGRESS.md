@@ -19,5 +19,47 @@ Dependencias (licencia, última publicación al 2026-12-05):
 | vitest 5 | MIT | tests de lógica (requisito) |
 | @playwright/test 1.65 | Apache-2.0 | flujos y píxeles (requisito) |
 | eslint 10, typescript-eslint, eslint-plugin-react-hooks, globals | MIT | lint |
+| @types/node 24 (fase 1) | MIT | tipos para e2e y configs (tsconfig.node.json); no entra en el bundle |
 
 Verificado: `npm run lint`, `npm run typecheck`, `npm test` (sin tests todavía), `npm run build`.
+
+## Fase 1 — Editor mínimo usable ✅ (2026-12-05)
+
+**Funciona** (cada herramienta con test de flujo y deshacer, en Edge, Chrome y Firefox):
+
+- Documento: nuevo (presets, fondo blanco/transparente/color), abrir PNG/JPG/WebP (también arrastrando), importar como
+  capa, exportar PNG/JPEG/WebP con calidad, guardar y reabrir proyecto `.pigmento` (validado al abrir).
+- Capas: crear, duplicar, borrar, reordenar (botones, arrastrar, Ctrl+[ / Ctrl+]), ocultar, bloquear, renombrar
+  (doble clic), opacidad (un solo paso de historial por arrastre) y **los 27 modos de fusión** (no solo los 4 pedidos),
+  verificados píxel a píxel contra la referencia en CPU.
+- Herramientas: mover (capa o selección; flechas), marco rectangular y elíptico, lazo (los tres con modos nueva/sumar/
+  restar/intersecar y Mayús/Alt), recortar (Enter/Esc, puede agrandar el lienzo), pincel, lápiz, borrador, cuentagotas
+  (todas las capas o la actual; Alt = fondo), bote de pintura (tolerancia, contiguo, todas las capas), mano, zoom.
+- Pincel: tamaño, dureza, opacidad (techo por trazo, no se acumula), presión → tamaño y presión → opacidad.
+- Deshacer/rehacer (Ctrl+Z, Ctrl+Mayús+Z, Ctrl+Y), panel de historial que salta a cualquier paso, presupuesto de
+  512 MiB / 100 pasos.
+- Atajos: herramientas (Mayús rota dentro del grupo), X/D colores, [ ] tamaño, espacio = mano, Supr/Retroceso borrar,
+  Alt/Ctrl+Retroceso rellenar, Ctrl+A/D, zoom Ctrl+=/-/0/1, rueda (Ctrl = zoom).
+- Autoguardado incremental en OPFS (en un worker) y diálogo de recuperación al abrir.
+
+**Verificado:** `npm run lint`, `npm run typecheck`, `npm test` (21 unitarios), `npm run build`, e2e: 25 en Edge,
+25 en Chrome, 25 en Firefox (`FIREFOX=1 CHROME=1 npx playwright test`).
+Capturas: `docs/capturas/fase-1-*.png`.
+
+**Rendimiento** (`node scripts/medir-app.mjs`, app real, Intel UHD, Edge sin ventana, 4000×4000 con 20 capas
+llenas = 1280 MiB, eventos de mouse reales):
+
+| Medición | Resultado (3 corridas) | Meta |
+|---|---|---|
+| Pincel 40 px: intervalo entre cuadros | p50 6,9 · p95 7,0–7,1 · máx 14–42 ms | 16,7 ms ✅ |
+| Pincel 300 px dureza 0 | p50 6,9 · p95 7,1 · máx 42 ms | ✅ |
+| Render por cuadro durante el trazo | p50 0,3 · p95 0,5–0,6 ms | — |
+| Deshacer el trazo | 10–18 ms | < 200 ms ✅ |
+| Zoom/paneo | p50 6,9 · p95 7,0 · máx 7–146 ms (un pico aislado en 1 de 3) | ✅ en p95 |
+| Abrir (compuesto completo, progresivo) | 1,5–1,9 s | — |
+| GPU estimada | 853 MiB (caché 768 + compuesto) | — |
+
+Problemas encontrados al medir y corregidos: la caché de GPU no respetaba el presupuesto dentro de un cuadro
+(1365 MiB) y el autoguardado en el hilo principal metía pausas de hasta 2,3 s durante el trazo.
+
+**Pendiente / límites conocidos:** ver PENDIENTES.md.

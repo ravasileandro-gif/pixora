@@ -172,3 +172,19 @@ quedan en 60 fps en la mayoría de las corridas y deshacer está muy por debajo 
 máquina ocupada) bajó a ~30 fps en el pincel: el peor caso son las 20 pasadas por tile, de ahí la decisión del
 compuesto partido. El pico al abrir (hasta 10 s cuando la caché de GPU desaloja durante la subida inicial)
 se ataca con el compuesto progresivo. Estos números se vuelven a medir con el motor real en cada fase.
+
+## Ajustes al implementar (Fase 1)
+
+- **`src/app/editor.ts`**: une documento, render, herramientas, E/S y autoguardado, sin React. La UI se suscribe con
+  `useSyncExternalStore(editor.subscribe, editor.getVersion)`. No estaba en la lista de capas; es el «cableado».
+- **Compuesto de vista premultiplicado** (RGBA8 + mipmaps, sin halos oscuros al alejar). Exportar y el cuentagotas
+  recomponen el tile a una textura temporal con alfa no premultiplicado y leen de ahí (`readRegion`): exacto.
+- **LRU por tile compuesto, no por cuadro**: con todo el documento visible, un solo cuadro podía pedir las 5120
+  texturas y pasarse del presupuesto (medido: 1365 MiB). Ahora se puede desalojar todo lo que no usa el tile en curso.
+- **Compuesto progresivo también para lo visible** (20 ms por cuadro, mínimo un tile): abrir 4000² con 20 capas se
+  ve llenarse en ~1,6 s en vez de congelar la página.
+- **Autoguardado en un worker** (`io/autosave.worker.ts`): el hilo principal solo manda copias de tiles en tandas de 8
+  y cede el hilo entre tandas. Antes, comprimir en el hilo principal metía pausas de hasta 2,3 s en el trazo.
+- **Redondeo**: `Uint8ClampedArray` ya redondea (al par) al asignar; sumar 0,5 corría los valores un nivel.
+- **Mezcla definida** usa umbral `b + s ≥ 1 − 0,5/255` en CPU y GPU: en 8 bits `b + s = 1` es común y la GPU no lo
+  da exacto.
