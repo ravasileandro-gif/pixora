@@ -45,7 +45,7 @@ export function ActionsPanel() {
         <div className="flex flex-wrap gap-1">
           <button type="button" className={small} disabled={!sel || !!rec} onClick={() => sel && ed.play(sel).catch(e => ed.status((e as Error).message))}>Reproducir</button>
           <button type="button" className={small} disabled={!sel} onClick={() => { if (sel) { ed.deleteMacro(sel); setSel(null) } }}>Eliminar</button>
-          <button type="button" className={small} disabled={!ed.macros.length} onClick={() => downloadBlob(ed.exportMacros(), 'acciones-pixora.json')}>Exportar</button>
+          <button type="button" className={small} disabled={!ed.macros.length} onClick={() => { downloadBlob(ed.exportMacros(), 'acciones-pixora.json').catch(e => ed.status((e as Error).message)) }}>Exportar</button>
           <button type="button" className={small} onClick={() => file.current?.click()}>Importar</button>
           <input ref={file} type="file" hidden accept=".json,application/json" data-testid="importar-acciones" onChange={async e => {
             const f = e.target.files?.[0]
@@ -137,7 +137,7 @@ export function BatchDialog({ onClose }: { onClose: () => void }) {
   const run = async () => {
     const write = async (name: string, blob: Blob) => {
       if (dir) { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close() }
-      else downloadBlob(blob, name)
+      else await downloadBlob(blob, name)
     }
     setErrors(await ed.batch(files, macro, type, q / 100, write, (i, name) => setState({ i, name })))
   }

@@ -241,3 +241,13 @@ se ataca con el compuesto progresivo. Estos números se vuelven a medir con el m
   bilineal). **RAW**: `io/raw.ts` delega en el worker de libraw-wasm (excluido del pre-empaquetado de Vite).
 - **Plugins** (`app/plugins.ts`): módulo ES cargado desde un Blob URL; API mínima con escrituras siempre por el
   historial.
+
+## Escritorio, IA y artefacto
+
+- **Electron** (`electron/main.cjs`): el build se sirve por `app://pixora/` (protocolo privilegiado) para que workers,
+  WASM y módulos funcionen como en un servidor. Ventana con `contextIsolation`, `sandbox` y sin integración de Node.
+- **MCP** (`electron/mcp.cjs`): HTTP sin estado en 127.0.0.1, token comparado en tiempo constante, rechaza `Origin` y
+  `Host` ajenos, cuerpo de hasta 10 MB. Las herramientas corren en la ventana (`app/ai-bridge.ts`) por IPC, sobre los
+  mismos métodos del editor que usa la interfaz; el proceso principal lee y escribe los archivos.
+- **Artefacto** (`app/artifact.ts`, modo `artifact` de Vite): rutas relativas, sin service worker, guardado por la
+  capacidad `downloads` y proyecto dentro de un ZIP (`io/zip.ts`) porque la extensión `.pixora` no se permite.

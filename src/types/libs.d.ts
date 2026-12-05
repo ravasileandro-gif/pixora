@@ -18,3 +18,15 @@ declare module 'lcms-wasm' {
   export const cmsFLAGS_BLACKPOINTCOMPENSATION: number
   export const cmsInfoDescription: number
 }
+
+// Puente de la app de escritorio (electron/preload.cjs). No existe en la versión web.
+interface PixoraMcpStatus { enabled: boolean; autostart: boolean; port: number; url: string; token: string; error: string | null }
+interface Window {
+  pixoraDesktop?: {
+    isDesktop: true
+    mcpStatus(): Promise<PixoraMcpStatus>
+    mcpSet(o: { enabled?: boolean; autostart?: boolean; port?: number; regenerate?: boolean }): Promise<PixoraMcpStatus>
+    onMcpCall(cb: (name: string, args: Record<string, unknown>, file?: { name: string; bytes: Uint8Array }) => Promise<unknown>): void
+    onOpenFile(cb: (f: { name: string; bytes: Uint8Array }) => void): void
+  }
+}

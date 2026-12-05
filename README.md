@@ -3,7 +3,27 @@
 Editor de imágenes por capas que corre entero en el navegador. Las imágenes **nunca salen del equipo**: no hay
 servidor, todo se procesa con WebGL2, Web Workers y WebAssembly. Funciona sin conexión y se puede instalar como app.
 
-Navegadores de escritorio: Chrome, Edge y Firefox recientes (WebGL2 obligatorio).
+Navegadores de escritorio: Chrome, Edge y Firefox recientes (WebGL2 obligatorio). También hay **app de escritorio
+para Windows** y se puede **manejar con una IA** (MCP).
+
+## Descargar (Windows)
+
+Bajá `Pixora-Setup-x.y.z.exe` de la página de [Releases](../../releases) e instalalo. El instalador no está
+firmado: Windows SmartScreen va a mostrar «Windows protegió su PC»; tocá **Más información › Ejecutar de todas
+formas**. Se instala en tu usuario (no pide permisos de administrador) y se puede desinstalar desde
+Configuración › Aplicaciones.
+
+## Manejarlo con una IA
+
+En la app de escritorio: **Archivo › Conectar con una IA…**. Un asistente (Claude Code, Claude Desktop, Codex,
+Cursor…) puede abrir imágenes, aplicar filtros, ajustes y selecciones, quitar fondos, agregar texto, exportar y
+ver el resultado. Detalle y seguridad en [docs/IA.md](docs/IA.md).
+
+## Desarrollar con IA
+
+El repo está preparado para trabajar con agentes: [AGENTS.md](AGENTS.md) (Codex, Cursor, Copilot…) y
+[CLAUDE.md](CLAUDE.md) (Claude Code) explican la arquitectura, los comandos y las reglas. Cada cambio se verifica
+con `npm run typecheck`, `npm run lint`, `npm test` y los e2e.
 
 ## Instalación (desarrollo)
 
@@ -59,6 +79,10 @@ El manual completo de herramientas está en [docs/MANUAL.md](docs/MANUAL.md).
 | `npm test` | Tests unitarios (Vitest) |
 | `npm run e2e` | Tests de punta a punta en Edge (`CHROME=1 FIREFOX=1` para los tres) |
 | `npm run e2e:pwa` | Build + prueba de la PWA sin conexión |
+| `npm run e2e:desktop` | Build + app de escritorio y servidor MCP |
+| `npm run desktop` | Abrir la app de escritorio |
+| `npm run dist:win` | Instalador `.exe` en `release/` |
+| `npm run build:artifact` | Build para publicar como artefacto de Claude (`dist-artifact/`) |
 | `node scripts/medir-app.mjs` | Medición de rendimiento (4000×4000, 20 capas) |
 
 ## Documentación
@@ -69,9 +93,9 @@ El manual completo de herramientas está en [docs/MANUAL.md](docs/MANUAL.md).
 - [PLUGINS.md](PLUGINS.md) — API de plugins (ejemplo en `plugins/`)
 - [INFORME_FINAL.md](INFORME_FINAL.md) — estado de cada función y rendimiento
 - [PENDIENTES.md](PENDIENTES.md) — lo que no se incluyó y por qué
+- [docs/IA.md](docs/IA.md) — manejar Pixora con una IA (MCP)
+- [AGENTS.md](AGENTS.md) — guía para desarrollar con agentes de IA
 
-## Licencias de terceros
+## Licencia
 
-React, Vite, Tailwind (MIT); ag-psd (MIT); LittleCMS vía lcms-wasm (MIT); LibRaw vía libraw-wasm (LibRaw:
-LGPL-2.1 o CDDL-1.0, cargado como módulo WASM aparte; envoltorio ISC); onnxruntime-web (MIT); modelo U²-Netp
-(Apache-2.0, Qin et al., «U²-Net: Going Deeper with Nested U-Structure for Salient Object Detection»).
+[MIT](LICENSE). Componentes de terceros y sus licencias: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -42,10 +42,13 @@ self.addEventListener('fetch', e => {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorker()],
+// `--mode artifact`: build para publicar como artefacto de Claude (rutas relativas, sin service worker)
+export default defineConfig(({ mode }) => ({
+  base: mode === 'artifact' ? './' : '/',
+  build: mode === 'artifact' ? { outDir: 'dist-artifact' } : undefined,
+  plugins: [react(), tailwindcss(), ...(mode === 'artifact' ? [] : [serviceWorker()])],
   worker: { format: 'es' },
   // libraw-wasm crea su worker con una URL relativa al paquete: no se pre-empaqueta
   optimizeDeps: { exclude: ['libraw-wasm'], include: ['lcms-wasm', 'onnxruntime-web/wasm', 'ag-psd'] },
   test: { include: ['src/**/*.test.ts'], environment: 'node', passWithNoTests: true },
-})
+}))

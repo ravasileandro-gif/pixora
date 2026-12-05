@@ -31,6 +31,8 @@
     "playwright.config.ts",
     "src/types",
     "e2e-pwa",
-    "playwright.pwa.config.ts"
+    "playwright.pwa.config.ts",
+    "e2e-desktop",
+    "playwright.desktop.config.ts"
   ]
 }

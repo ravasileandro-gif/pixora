@@ -33,7 +33,7 @@ export interface DockApi { layout: DockLayout; set(l: DockLayout): void }
 /** Hook con la disposición, persistida. */
 export function useDockLayout(): DockApi {
   const [layout, setLayout] = useState<DockLayout>(loadLayout)
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(layout)) }, [layout])
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(layout)) } catch { /* sin almacenamiento: la disposición dura esta sesión */ } }, [layout])
   return { layout, set: setLayout }
 }
 

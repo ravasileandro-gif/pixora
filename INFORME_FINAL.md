@@ -9,11 +9,12 @@ Editor de imágenes por capas 100 % en el navegador. Fases 0 a 6 completadas, co
 |---|---|
 | Lint (ESLint + typescript-eslint + react-hooks) | ✅ sin errores |
 | Tipos (TypeScript 6 estricto: app y tests) | ✅ sin errores |
-| Tests unitarios (Vitest, Node) | ✅ 35/35 |
+| Tests unitarios (Vitest, Node) | ✅ 37/37 |
 | Build de producción | ✅ |
 | Tests de punta a punta (Playwright, navegador real) | ✅ 204/204: 68 en Edge, 68 en Chrome, 68 en Firefox |
 | PWA construida, sin conexión | ✅ 3/3 (Edge, Chrome, Firefox): manifiesto e íconos, precache, recarga offline con filtros, modelo de sujeto y RAW |
-| Capturas | `docs/capturas/` (22 archivos, una o más por fase) |
+| App de escritorio y servidor MCP | ✅ 2/2 con el código y 2/2 con la app empaquetada (el instalador no se ejecutó) |
+| Capturas | `docs/capturas/` (una o más por fase y dos de escritorio) |
 
 Cada herramienta tiene al menos un test de flujo que verifica píxeles y deshacer (las que no modifican el
 documento, como Mano, Zoom y Cuentagotas, verifican que no dejan historial).
@@ -58,6 +59,9 @@ p95 cumplen siempre. No se midió con lápiz gráfico real ni en otras GPU.
 | Procesar por lotes | Funciona | En Firefox descarga cada archivo |
 | PWA instalable y sin conexión | Funciona | Firefox de escritorio no instala PWAs (funciona offline) |
 | Documentos de 16 bits | **No incluida** | Ver PENDIENTES.md |
+| App de escritorio (Windows) | Funciona | Instalador sin firmar; sin actualización automática |
+| Manejo con IA (MCP, solo escritorio) | Funciona | Probado con un cliente MCP real; ver docs/IA.md |
+| Artefacto de Claude | Parcial | Sin selección de sujeto, RAW, CMYK ni lotes; probado en local con guardado simulado |
 
 ### Capas
 
@@ -124,8 +128,9 @@ IA generativa, 32 bits, 3D, video, colaboración y móvil.
 react, react-dom, vite, tailwindcss (MIT) · ag-psd (MIT) · lcms-wasm/LittleCMS (MIT) · libraw-wasm (ISC) con
 LibRaw (LGPL-2.1/CDDL) · onnxruntime-web (MIT) · modelo U²-Netp (Apache-2.0). Detalle y justificación en
 PROGRESS.md.
+Escritorio e IA: electron, electron-builder, @modelcontextprotocol/sdk y zod (MIT). Ver THIRD_PARTY_NOTICES.md.
 
 ## Git
 
-Ramas locales encadenadas `feat/fase-0` … `feat/fase-6` (un commit o más por fase); `main` sin commits. No hay
-repositorio remoto: crearlo y publicar no se hizo porque requiere tu autorización.
+Las fases se entregaron en ramas encadenadas `feat/fase-0` … `feat/fase-6` (un commit o más por fase). El repositorio
+público (MIT) y la publicación del instalador se hicieron después, con autorización.

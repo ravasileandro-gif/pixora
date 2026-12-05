@@ -188,3 +188,30 @@ Capturas: `docs/capturas/fase-5-*.png`.
 - Prueba completa final: lint, tipos, 35 unitarios, build, 204 e2e (68 × 3 navegadores), 3 e2e de PWA.
 - Bug encontrado: sin conexión, los scripts de módulo no salían del caché por la cabecera `Vary: Origin`.
 - Se eliminó la copia duplicada del runtime de onnxruntime (8 MB menos de precache).
+
+## Después de las fases — Escritorio, IA y artefacto ✅ (2026-12-05)
+
+- **Renombrado a Pixora** (código, formato `.pixora`, documentos).
+- **App de escritorio para Windows** (Electron): sirve el build por un protocolo propio `app://`, con aislamiento de
+  contexto y sandbox, instancia única y asociación de `.pixora` y `.psd`. Instalador NSIS (`npm run dist:win`).
+- **Manejo con IA (MCP)**: servidor HTTP local en la app de escritorio, apagado por defecto, con token. Detalle en
+  docs/IA.md.
+- **Desarrollo con IA**: AGENTS.md y CLAUDE.md. **Licencia MIT** y THIRD_PARTY_NOTICES.md.
+- **Artefacto de Claude** (`npm run build:artifact`): guarda por la capacidad `downloads`, el proyecto va dentro de un
+  `.zip` y la app se puede instalar desde Claude. Sin selección de sujeto, RAW, CMYK ni lotes.
+
+Dependencias nuevas (licencia · versión publicada · por qué):
+
+| Paquete | Licencia | Notas |
+|---|---|---|
+| electron 45.6.1 | MIT | 2026-12-03. App de escritorio; mismo motor Chromium que ya se prueba en la web. |
+| electron-builder 26.18.0 | MIT | 2026-10-20. Arma el instalador `.exe`. Solo desarrollo. |
+| @modelcontextprotocol/sdk 1.32.2 | MIT | 2026-10-23. SDK oficial de MCP; implementarlo a mano es reescribir el protocolo. |
+| zod 4.6.7 | MIT | 2026-10-12. Ya la exige el SDK; valida los argumentos de cada herramienta. |
+
+`npm audit --omit=dev`: 0 vulnerabilidades. La cadena de desarrollo (electron-builder) tiene 14 avisos
+(13 moderados, 1 alto, en `tar`/`glob`/`minimatch`): solo se usan al construir el instalador.
+
+**Verificado:** lint, typecheck, 37 unitarios, 204 e2e (68 × Edge, Chrome, Firefox), 3 e2e de PWA, 2 de escritorio
+con el código y 2 con la app empaquetada. El artefacto se probó en local (vista previa del build) con la capacidad de
+guardado simulada: filtro, proyecto en `.zip` y reapertura, PSD y PNG.

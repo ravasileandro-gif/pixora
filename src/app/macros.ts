@@ -46,7 +46,9 @@ const KEY = 'pixora:acciones'
 export function loadMacros(): Macro[] {
   try { return validateMacros(JSON.parse(localStorage.getItem(KEY) ?? '[]')) } catch { return [] }
 }
-export function saveMacros(m: Macro[]) { localStorage.setItem(KEY, JSON.stringify(m)) }
+export function saveMacros(m: Macro[]) {
+  try { localStorage.setItem(KEY, JSON.stringify(m)) } catch { /* sin almacenamiento: las acciones duran esta sesión */ }
+}
 
 const num = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
 

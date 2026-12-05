@@ -19,6 +19,8 @@ import { loadProject, saveProject } from '../io/project'
 import type { PsdReport } from '../io/psd'
 import type { CmykProfile } from '../io/cmyk'
 import { RAW_EXT, type RawSettings } from '../io/raw'
+import { unzipFind } from '../io/zip'
+import { ARTIFACT } from './artifact'
 import { Renderer } from '../render/renderer'
 import { Viewport } from '../render/viewport'
 import { TOOLS } from '../tools'
@@ -116,7 +118,12 @@ export class Editor {
   /** Abre una imagen o un proyecto .pixora como documento nuevo. */
   async open(file: File) {
     try {
-      if (RAW_EXT.test(file.name)) { // se revela en el diálogo de RAW
+      if (file.name.toLowerCase().endsWith('.zip')) { // proyecto guardado desde el artefacto de Claude
+        const e = await unzipFind(await file.arrayBuffer(), n => n.toLowerCase().endsWith('.pixora'))
+        if (!e) throw new Error('El ZIP no tiene un proyecto .pixora.')
+        this.setDocument(await loadProject(e.data), e.name.replace(/.pixora$/i, ''))
+      } else if (RAW_EXT.test(file.name)) { // se revela en el diálogo de RAW
+        if (ARTIFACT) throw new Error('Los archivos RAW se abren en la app de escritorio o en la versión web completa de Pixora.')
         this.rawPending = { name: file.name.replace(/.[^.]+$/, ''), bytes: new Uint8Array(await file.arrayBuffer()) }
         this.bump()
         return
@@ -415,13 +422,13 @@ export class Editor {
 
   /** Recupera el perfil guardado (si hay). */
   async restoreCmykProfile() {
-    const b64 = localStorage.getItem('pixora:perfil-cmyk')
-    if (!b64 || this.cmykProfile) return
     try {
+      const b64 = localStorage.getItem('pixora:perfil-cmyk')
+      if (!b64 || this.cmykProfile) return
       const { readCmykProfile } = await import('../io/cmyk')
       this.cmykProfile = await readCmykProfile(Uint8Array.from(atob(b64), c => c.charCodeAt(0)))
       this.bump()
-    } catch { localStorage.removeItem('pixora:perfil-cmyk') }
+    } catch { try { localStorage.removeItem('pixora:perfil-cmyk') } catch { /* sin almacenamiento */ } }
   }
 
   /** Prueba de color en pantalla con el perfil CMYK. */

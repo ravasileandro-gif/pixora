@@ -30,3 +30,9 @@ botón que no funcione.
 | CMYK: perfiles incluidos | Ninguno | Los perfiles comerciales no se pueden redistribuir; el usuario carga el suyo. Solo intento colorimétrico relativo con compensación de punto negro. |
 | RAW: cámaras reales | Probado solo con un DNG sintético | No hay archivos RAW de cámara en el equipo de prueba. La decodificación es la de LibRaw (cubre cientos de cámaras). |
 | Plugins persistentes | Se cargan por sesión | Guardar y ejecutar código al iniciar sin que el usuario lo elija cada vez es un riesgo; queda para una versión con lista de plugins confiables. |
+| Instalador de Windows sin firmar | SmartScreen avisa al instalar | Firmar exige comprar un certificado. El README explica cómo continuar. |
+| Escritorio en macOS y Linux | No incluido | No hay equipo Mac para probarlo. electron-builder permite sumarlos. |
+| Actualización automática | No hay | Se baja la versión nueva de Releases. |
+| Avisos de `npm audit` en herramientas de desarrollo | 14 (13 moderados, 1 alto) en la cadena de electron-builder | Solo corren al construir el instalador; la app publicada tiene 0. Se resuelve al actualizar electron-builder. |
+| Artefacto de Claude: selección de sujeto, RAW, CMYK y lotes | No incluidos (no aparecen en los menús) | No se publican sus modelos y binarios, y cada archivo de un lote pediría confirmación. Están en la web y el escritorio. |
+| Artefacto de Claude dentro de claude.ai | Sin verificar | El navegador de pruebas no tiene sesión de Claude; se probó el mismo build en local. |

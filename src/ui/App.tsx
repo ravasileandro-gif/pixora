@@ -11,7 +11,10 @@ import { DEFAULT_LAYOUT, Dock, useDockLayout } from './Dock'
 import { ActionsPanel, BatchDialog, CanvasSizeDialog, GuideDialog, ImageSizeDialog } from './Phase4'
 import { RulerFrame } from './Rulers'
 import { RawDialog } from './Phase5'
+import { AiDialog } from './AiDialog'
 import { installShortcuts } from './shortcuts'
+import { ARTIFACT } from '../app/artifact'
+import { zipOne } from '../io/zip'
 import { EditorContext, downloadBlob, fromHex, toHex, useEditor } from './store'
 import type { EffectSpec } from '../core/document'
 
@@ -50,14 +53,21 @@ function Shell() {
     resetPanels: () => dockRef.current.set(structuredClone(DEFAULT_LAYOUT)),
     pickFile: kind => ({ open: openInput, layer: layerInput, plugin: pluginInput, icc: iccInput })[kind].current?.click(),
     exportCmyk: async () => {
-      try { downloadBlob(await ed.exportCmykTiff(), ed.fileName + '-cmyk.tif'); ed.status('TIFF CMYK exportado.') } catch (e) { ed.status((e as Error).message) }
+      try { if (await downloadBlob(await ed.exportCmykTiff(), ed.fileName + '-cmyk.tif')) ed.status('TIFF CMYK exportado.') } catch (e) { ed.status((e as Error).message) }
     },
     saveProject: async () => {
-      const blob = await ed.saveProjectBlob()
-      downloadBlob(blob, ed.fileName + '.pixora')
-      ed.status('Proyecto guardado.')
+      try {
+        const blob = await ed.saveProjectBlob()
+        // El artefacto de Claude no deja guardar .pixora: va dentro de un .zip, que Abrir también lee
+        const ok = ARTIFACT
+          ? await downloadBlob(new Blob([zipOne(ed.fileName + '.pixora', new Uint8Array(await blob.arrayBuffer()))]), ed.fileName + '.pixora.zip')
+          : await downloadBlob(blob, ed.fileName + '.pixora')
+        if (ok) ed.status('Proyecto guardado.')
+      } catch (e) { ed.status((e as Error).message) }
     },
-    exportPsd: async () => { downloadBlob(await ed.exportPsdBlob(), ed.fileName + '.psd'); ed.status('PSD exportado.') },
+    exportPsd: async () => {
+      try { if (await downloadBlob(await ed.exportPsdBlob(), ed.fileName + '.psd')) ed.status('PSD exportado.') } catch (e) { ed.status((e as Error).message) }
+    },
   }), [ed])
 
   useEffect(() => ed.mount(host.current!), [ed])
@@ -90,7 +100,7 @@ function Shell() {
         }} />
       </div>
       <StatusBar />
-      <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pixora,.psd,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw" data-testid="abrir" onChange={onFile('open')} />
+      <input ref={openInput} type="file" hidden accept={ARTIFACT ? 'image/png,image/jpeg,image/webp,.pixora,.zip,.psd' : 'image/png,image/jpeg,image/webp,.pixora,.zip,.psd,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw'} data-testid="abrir" onChange={onFile('open')} />
       <input ref={iccInput} type="file" hidden accept=".icc,.icm" data-testid="cargar-icc" onChange={async e => {
         const f = e.target.files?.[0]
         e.target.value = ''
@@ -112,6 +122,7 @@ function Shell() {
       {dialog === 'canvasSize' && <CanvasSizeDialog onClose={() => setDialog(null)} />}
       {dialog === 'guide' && <GuideDialog onClose={() => setDialog(null)} />}
       {dialog === 'batch' && <BatchDialog onClose={() => setDialog(null)} />}
+      {dialog === 'ai' && <AiDialog onClose={() => setDialog(null)} />}
       {dialog === 'plugin' && (
         <Dialog title="Cargar plugin" onClose={() => setDialog(null)}>
           <p className="mb-2">Un plugin es un archivo JavaScript que corre con los mismos permisos que Pixora: puede leer y cambiar tus documentos. Cargá solo plugins de fuentes en las que confíes.</p>
@@ -206,7 +217,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       <form className="flex flex-col gap-3" onSubmit={async e => {
         e.preventDefault()
         setBusy(true)
-        try { downloadBlob(await ed.exportBlob(type, q / 100), `${ed.fileName}.${ext}`); ed.status('Imagen exportada.'); onClose() }
+        try { if (await downloadBlob(await ed.exportBlob(type, q / 100), `${ed.fileName}.${ext}`)) { ed.status('Imagen exportada.'); onClose() } }
         catch (err) { ed.status('No se pudo exportar: ' + (err as Error).message); setBusy(false) }
       }}>
         <label>Formato

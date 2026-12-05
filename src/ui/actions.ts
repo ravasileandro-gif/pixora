@@ -1,8 +1,9 @@
+import { ARTIFACT, ARTIFACT_HIDDEN } from '../app/artifact'
 import type { Editor } from '../app/editor'
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '../core/adjust'
 import { FILTERS, type FilterName } from '../filters'
 
-export type DialogReq = 'new' | 'export' | 'style' | 'psd-report' | 'imageSize' | 'canvasSize' | 'guide' | 'batch' | 'plugin' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
+export type DialogReq = 'new' | 'export' | 'style' | 'psd-report' | 'imageSize' | 'canvasSize' | 'guide' | 'batch' | 'plugin' | 'ai' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
 
 export interface UiApi {
   openDialog(d: DialogReq): void
@@ -38,6 +39,8 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('export-cmyk', 'Exportar CMYK (TIFF)', undefined, (_e, ui) => ui.exportCmyk(), e => !!e.cmykProfile),
       '-',
       a('batch', 'Procesar por lotes…', undefined, (_e, ui) => ui.openDialog('batch')),
+      // Solo en la app de escritorio (el servidor MCP vive en el proceso principal)
+      ...(typeof window !== 'undefined' && window.pixoraDesktop ? [a('ai', 'Conectar con una IA…', undefined, (_e, ui) => ui.openDialog('ai'))] : []),
     ],
   },
   {
@@ -124,6 +127,9 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
     ],
   },
 ]
+
+// En el artefacto de Claude no se publican el modelo de segmentación ni los WASM de LittleCMS y LibRaw
+if (ARTIFACT) for (const m of MENUS) m.items = m.items.filter(i => i === '-' || !ARTIFACT_HIDDEN.has(i.id)).filter((i, k, l) => i !== '-' || (k > 0 && k < l.length - 1 && l[k - 1] !== '-'))
 
 export const ALL_ACTIONS = MENUS.flatMap(m => m.items.filter((i): i is Action => i !== '-'))
 
