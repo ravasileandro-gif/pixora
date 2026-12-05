@@ -1,5 +1,5 @@
 import type { Adjustment } from './adjust'
-import { layerChange, newGroup, type EffectSpec, type GroupLayer, type Layer, type PigmentoDocument, type ShapeSpec, type TextSpec } from './document'
+import { layerChange, newGroup, type EffectSpec, type GroupLayer, type Layer, type PixoraDocument, type ShapeSpec, type TextSpec } from './document'
 import { command, type Command } from './history'
 import { TILE, TiledSurface, type TileData, type TileRecorder } from './surface'
 
@@ -23,10 +23,10 @@ export class TileDiffCommand implements Command {
 
   get empty() { return this.changes.length === 0 }
 
-  apply(doc: PigmentoDocument) { this.swap(doc, false) }
-  revert(doc: PigmentoDocument) { this.swap(doc, true) }
+  apply(doc: PixoraDocument) { this.swap(doc, false) }
+  revert(doc: PixoraDocument) { this.swap(doc, true) }
 
-  private swap(doc: PigmentoDocument, back: boolean) {
+  private swap(doc: PixoraDocument, back: boolean) {
     const tiles = new Set<number>()
     let selection = false
     for (const c of this.changes) {
@@ -40,7 +40,7 @@ export class TileDiffCommand implements Command {
 }
 
 /** Registra en el historial una operación de píxeles ya aplicada. No registra si no cambió nada. */
-export function commitPixels(doc: PigmentoDocument, label: string, rec: TileRecorder) {
+export function commitPixels(doc: PixoraDocument, label: string, rec: TileRecorder) {
   const cmd = new TileDiffCommand(label, rec)
   if (cmd.empty) return null
   doc.history.record(cmd)
@@ -48,7 +48,7 @@ export function commitPixels(doc: PigmentoDocument, label: string, rec: TileReco
 }
 
 /** Lista donde insertar junto a la capa activa (en su mismo grupo, encima). */
-function insertionPoint(doc: PigmentoDocument): { list: Layer[]; index: number } {
+function insertionPoint(doc: PixoraDocument): { list: Layer[]; index: number } {
   const loc = doc.locate(doc.activeLayerId)
   if (!loc) return { list: doc.layers, index: doc.layers.length }
   // Si la activa es un grupo abierto, se inserta adentro, arriba de todo
@@ -56,7 +56,7 @@ function insertionPoint(doc: PigmentoDocument): { list: Layer[]; index: number }
   return { list: loc.list, index: loc.index + 1 }
 }
 
-export function addLayer(doc: PigmentoDocument, layer: Layer, at = insertionPoint(doc), label = 'Nueva capa') {
+export function addLayer(doc: PixoraDocument, layer: Layer, at = insertionPoint(doc), label = 'Nueva capa') {
   let prevActive: string | null = null
   const { list } = at
   const index = Math.min(at.index, list.length)
@@ -73,7 +73,7 @@ export function addLayer(doc: PigmentoDocument, layer: Layer, at = insertionPoin
   }, layer.kind === 'raster' ? layer.pixels.bytes : 0))
 }
 
-export function deleteLayer(doc: PigmentoDocument, id: string) {
+export function deleteLayer(doc: PixoraDocument, id: string) {
   const loc = doc.locate(id)
   if (!loc) return
   const { layer, list, index } = loc
@@ -89,7 +89,7 @@ export function deleteLayer(doc: PigmentoDocument, id: string) {
 }
 
 /** Mueve una capa a `list[index]` (puede ser otro grupo). No permite meter un grupo dentro de sí mismo. */
-export function moveLayerTo(doc: PigmentoDocument, id: string, list: Layer[], index: number, label = 'Reordenar capa') {
+export function moveLayerTo(doc: PixoraDocument, id: string, list: Layer[], index: number, label = 'Reordenar capa') {
   const loc = doc.locate(id)
   if (!loc) return
   const { layer } = loc
@@ -100,7 +100,7 @@ export function moveLayerTo(doc: PigmentoDocument, id: string, list: Layer[], in
   if (list === from.list && index > from.index) to--
   to = Math.min(to, list === from.list ? list.length - 1 : list.length)
   if (list === from.list && to === from.index) return
-  const move = (d: PigmentoDocument, a: { list: Layer[]; index: number }, b: { list: Layer[]; index: number }) => {
+  const move = (d: PixoraDocument, a: { list: Layer[]; index: number }, b: { list: Layer[]; index: number }) => {
     a.list.splice(a.index, 1)
     b.list.splice(b.index, 0, layer)
     d.emit(layerChange(layer))
@@ -115,7 +115,7 @@ function containsList(g: GroupLayer, list: Layer[]): boolean {
 }
 
 /** Sube o baja una posición dentro de su lista. */
-export function moveLayer(doc: PigmentoDocument, id: string, toIndex: number) {
+export function moveLayer(doc: PixoraDocument, id: string, toIndex: number) {
   const loc = doc.locate(id)
   if (!loc) return
   moveLayerTo(doc, id, loc.list, toIndex > loc.index ? toIndex + 1 : toIndex)
@@ -123,13 +123,13 @@ export function moveLayer(doc: PigmentoDocument, id: string, toIndex: number) {
 
 type LayerProps = Partial<{ name: string; visible: boolean; opacity: number; blendMode: Layer['blendMode']; locked: boolean; maskEnabled: boolean; clipped: boolean; passThrough: boolean; expanded: boolean }>
 
-export function setLayerProps(doc: PigmentoDocument, id: string, props: LayerProps, label = 'Propiedades de capa') {
+export function setLayerProps(doc: PixoraDocument, id: string, props: LayerProps, label = 'Propiedades de capa') {
   const layer = doc.layerById(id)
   if (!layer) return
   const rec = layer as unknown as Record<string, unknown>
   const before: Record<string, unknown> = {}
   for (const k of Object.keys(props)) before[k] = rec[k]
-  const set = (d: PigmentoDocument, p: Record<string, unknown>) => {
+  const set = (d: PixoraDocument, p: Record<string, unknown>) => {
     Object.assign(layer, p)
     const visual = Object.keys(p).some(k => k !== 'name' && k !== 'locked' && k !== 'expanded')
     d.emit(visual ? layerChange(layer) : { structure: true })
@@ -149,11 +149,11 @@ export function setLayerProps(doc: PigmentoDocument, id: string, props: LayerPro
 }
 
 /** Cambia los parámetros de una capa de ajuste (se funde con el paso anterior si es la misma capa). */
-export function setAdjustment(doc: PigmentoDocument, id: string, adj: Adjustment) {
+export function setAdjustment(doc: PixoraDocument, id: string, adj: Adjustment) {
   const layer = doc.layerById(id)
   if (!layer || layer.kind !== 'adjustment') return
   const before = layer.adjustment
-  const set = (d: PigmentoDocument, a: Adjustment) => { layer.adjustment = a; d.emit({ all: true, structure: true }) }
+  const set = (d: PixoraDocument, a: Adjustment) => { layer.adjustment = a; d.emit({ all: true, structure: true }) }
   const h = doc.history, top = h.stack[h.index - 1] as (Command & { merge?: string }) | undefined
   if (top?.merge === 'adj:' + id && !h.canRedo) {
     const prevApply = top.apply
@@ -166,7 +166,7 @@ export function setAdjustment(doc: PigmentoDocument, id: string, adj: Adjustment
   h.run(cmd)
 }
 
-export function setActiveLayer(doc: PigmentoDocument, id: string, target: 'pixels' | 'mask' = 'pixels') {
+export function setActiveLayer(doc: PixoraDocument, id: string, target: 'pixels' | 'mask' = 'pixels') {
   doc.activeLayerId = id
   doc.editTarget = target
   doc.emit({ structure: true })
@@ -181,7 +181,7 @@ export function cloneLayer(l: Layer, make: (name: string) => string): Layer {
 }
 
 let dupCounter = 1
-export function duplicateLayer(doc: PigmentoDocument, id: string) {
+export function duplicateLayer(doc: PixoraDocument, id: string) {
   const loc = doc.locate(id)
   if (!loc) return
   const copy = cloneLayer(loc.layer, () => 'D' + Date.now().toString(36) + (dupCounter++))
@@ -190,7 +190,7 @@ export function duplicateLayer(doc: PigmentoDocument, id: string) {
 }
 
 /** Agrupa la capa activa en un grupo nuevo en su lugar. */
-export function groupLayer(doc: PigmentoDocument, id: string) {
+export function groupLayer(doc: PixoraDocument, id: string) {
   const loc = doc.locate(id)
   if (!loc) return
   const { layer, list, index } = loc
@@ -208,7 +208,7 @@ export function groupLayer(doc: PigmentoDocument, id: string) {
 }
 
 /** Saca los hijos de un grupo a su lugar. */
-export function ungroup(doc: PigmentoDocument, id: string) {
+export function ungroup(doc: PixoraDocument, id: string) {
   const loc = doc.locate(id)
   if (!loc || loc.layer.kind !== 'group') return
   const g = loc.layer, { list } = loc, kids = [...g.children]
@@ -224,7 +224,7 @@ export function ungroup(doc: PigmentoDocument, id: string) {
 }
 
 /** Agrega (mostrar todo / ocultar todo / desde la selección) o quita la máscara de capa. */
-export function setLayerMask(doc: PigmentoDocument, id: string, mask: TiledSurface | null, label: string) {
+export function setLayerMask(doc: PixoraDocument, id: string, mask: TiledSurface | null, label: string) {
   const layer = doc.layerById(id)
   if (!layer) return
   const before = layer.mask, beforeTarget = doc.editTarget
@@ -250,12 +250,12 @@ export function maskFromSelection(sel: TiledSurface): TiledSurface {
 export interface SurfaceSwap { layer: Layer; field: 'pixels' | 'mask'; before: TiledSurface | null; after: TiledSurface | null }
 
 export function replaceSurfaces(
-  doc: PigmentoDocument, label: string, swaps: SurfaceSwap[],
+  doc: PixoraDocument, label: string, swaps: SurfaceSwap[],
   selection?: { before: TiledSurface | null; after: TiledSurface | null },
   size?: { before: [number, number]; after: [number, number] },
   alreadyApplied = false,
 ) {
-  const set = (d: PigmentoDocument, back: boolean) => {
+  const set = (d: PixoraDocument, back: boolean) => {
     const tiles = new Set<number>()
     let all = !!size
     for (const s of swaps) {
@@ -278,7 +278,7 @@ export function replaceSurfaces(
 }
 
 /** Texto de una capa de texto (con sus píxeles ya rasterizados). */
-export function setText(doc: PigmentoDocument, id: string, spec: TextSpec, pixels: TiledSurface, label = 'Editar texto') {
+export function setText(doc: PixoraDocument, id: string, spec: TextSpec, pixels: TiledSurface, label = 'Editar texto') {
   const layer = doc.layerById(id)
   if (!layer || layer.kind !== 'raster') return
   const before = { spec: layer.text, pixels: layer.pixels, name: layer.name }
@@ -294,7 +294,7 @@ export function setText(doc: PigmentoDocument, id: string, spec: TextSpec, pixel
   }, pixels.bytes))
 }
 
-export function setSelection(doc: PigmentoDocument, sel: TiledSurface | null, label: string) {
+export function setSelection(doc: PixoraDocument, sel: TiledSurface | null, label: string) {
   const before = doc.selection
   if (before === sel) return
   doc.history.run(command(label, d => { d.selection = sel; d.emit({ selection: true }) },
@@ -302,7 +302,7 @@ export function setSelection(doc: PigmentoDocument, sel: TiledSurface | null, la
 }
 
 /** Tiles del documento (grilla completa), para recomponer todo. */
-export function allDocKeys(doc: PigmentoDocument) {
+export function allDocKeys(doc: PixoraDocument) {
   const keys: number[] = []
   for (let ty = 0; ty < Math.ceil(doc.height / TILE); ty++)
     for (let tx = 0; tx < Math.ceil(doc.width / TILE); tx++) keys.push((ty + 32768) * 65536 + (tx + 32768))
@@ -310,7 +310,7 @@ export function allDocKeys(doc: PigmentoDocument) {
 }
 
 /** Deshace en el lugar lo que registró un recorder sin pasar por el historial (cancelar trazos o vistas previas). */
-export function revertPixels(doc: PigmentoDocument, rec: TileRecorder) {
+export function revertPixels(doc: PixoraDocument, rec: TileRecorder) {
   const tiles = new Set<number>()
   let selection = false
   for (const [s, m] of rec.entries) for (const [k, before] of m) {
@@ -324,11 +324,11 @@ export function revertPixels(doc: PigmentoDocument, rec: TileRecorder) {
 
 
 /** Cambia la forma (y sus píxeles ya rasterizados) de una capa de forma. */
-export function setShape(doc: PigmentoDocument, id: string, spec: ShapeSpec, pixels: TiledSurface, label = 'Editar forma') {
+export function setShape(doc: PixoraDocument, id: string, spec: ShapeSpec, pixels: TiledSurface, label = 'Editar forma') {
   const layer = doc.layerById(id)
   if (!layer || layer.kind !== 'raster') return
   const before = { spec: layer.shape, pixels: layer.pixels }
-  const set = (d: PigmentoDocument, s: ShapeSpec | undefined, p: TiledSurface) => {
+  const set = (d: PixoraDocument, s: ShapeSpec | undefined, p: TiledSurface) => {
     const old = layer.pixels
     layer.shape = s; layer.pixels = p
     d.emit({ tiles: new Set([...old.tiles.keys(), ...p.tiles.keys()]), structure: true })
@@ -347,7 +347,7 @@ export function setShape(doc: PigmentoDocument, id: string, spec: ShapeSpec, pix
 }
 
 /** Convierte una capa de texto o de forma en una capa de píxeles común. */
-export function rasterizeLayer(doc: PigmentoDocument, id: string) {
+export function rasterizeLayer(doc: PixoraDocument, id: string) {
   const layer = doc.layerById(id)
   if (!layer || layer.kind !== 'raster' || (!layer.text && !layer.shape)) return
   const { text, shape } = layer
@@ -356,11 +356,11 @@ export function rasterizeLayer(doc: PigmentoDocument, id: string) {
 }
 
 /** Estilos de capa (los cambios seguidos se funden en un paso). */
-export function setEffects(doc: PigmentoDocument, id: string, effects: EffectSpec | undefined) {
+export function setEffects(doc: PixoraDocument, id: string, effects: EffectSpec | undefined) {
   const layer = doc.layerById(id)
   if (!layer || layer.kind !== 'raster') return
   const before = layer.effects
-  const set = (d: PigmentoDocument, e: EffectSpec | undefined) => { layer.effects = e; d.emit({ all: true, structure: true }) }
+  const set = (d: PixoraDocument, e: EffectSpec | undefined) => { layer.effects = e; d.emit({ all: true, structure: true }) }
   const h = doc.history, top = h.stack[h.index - 1] as (Command & { merge?: string }) | undefined
   if (top?.merge === 'fx:' + id && !h.canRedo) {
     const prevApply = top.apply

@@ -1,6 +1,6 @@
 # Compatibilidad PSD
 
-Pigmento lee y escribe PSD con [ag-psd](https://github.com/agamnentzar/ag-psd) (MIT). Esta tabla dice qué se
+Pixora lee y escribe PSD con [ag-psd](https://github.com/agamnentzar/ag-psd) (MIT). Esta tabla dice qué se
 conserva, qué se rasteriza y qué se pierde. **Nada se pierde en silencio**: al abrir o exportar un PSD aparece un
 informe con cada capa afectada (Archivo › Abrir… / Archivo › Exportar PSD).
 
@@ -10,7 +10,7 @@ informe con cada capa afectada (Archivo › Abrir… / Archivo › Exportar PSD)
 |---|---|---|
 | Capas de píxeles | ✅ Se conserva | Posición, píxeles en 8 bits. |
 | Grupos | ✅ Se conserva | Paso a través o con modo propio; abierto/cerrado. |
-| Modos de fusión | ✅ Se conservan los 27 de Pigmento | `linear height`, `height`, `subtraction` (de otros programas) quedan en Normal y se informan. |
+| Modos de fusión | ✅ Se conservan los 27 de Pixora | `linear height`, `height`, `subtraction` (de otros programas) quedan en Normal y se informan. |
 | Opacidad | ✅ Se conserva | Photoshop la guarda en un byte (0–255): ±1 nivel. |
 | Opacidad de relleno (*fill*) | ❌ Se pierde | Se informa. |
 | Visibilidad, máscara de recorte | ✅ Se conserva | |
@@ -37,7 +37,7 @@ informe con cada capa afectada (Archivo › Abrir… / Archivo › Exportar PSD)
 | Capas de texto | 🟡 Se rasteriza | Photoshop recibe la imagen, no el texto editable (se informa). |
 | Capas de forma | 🟡 Se rasteriza | Se informa. |
 | Imagen compuesta | ✅ Se incluye | Para miniaturas y visores que no leen capas. |
-| Selección | ❌ No se guarda | Usar el formato propio `.pigmento` para conservarla. |
+| Selección | ❌ No se guarda | Usar el formato propio `.pixora` para conservarla. |
 
 ## Diferencias de cálculo conocidas
 

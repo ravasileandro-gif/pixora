@@ -1,4 +1,4 @@
-import { newRasterLayer, PigmentoDocument } from '../core/document'
+import { newRasterLayer, PixoraDocument } from '../core/document'
 import { TileRecorder } from '../core/surface'
 
 export interface RGBAImage { width: number; height: number; data: Uint8ClampedArray }
@@ -24,8 +24,8 @@ export async function decodeImage(file: Blob): Promise<RGBAImage> {
 }
 
 /** Documento nuevo con la imagen como única capa. */
-export function docFromImage(img: RGBAImage, name: string): PigmentoDocument {
-  const doc = new PigmentoDocument(img.width, img.height)
+export function docFromImage(img: RGBAImage, name: string): PixoraDocument {
+  const doc = new PixoraDocument(img.width, img.height)
   const layer = newRasterLayer(name)
   layer.pixels.writeRect({ x: 0, y: 0, w: img.width, h: img.height }, img.data, new TileRecorder())
   doc.layers.push(layer)

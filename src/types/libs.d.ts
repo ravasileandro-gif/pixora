@@ -1,4 +1,4 @@
-// Declaraciones mínimas de librerías sin tipos propios (solo lo que usa Pigmento).
+// Declaraciones mínimas de librerías sin tipos propios (solo lo que usa Pixora).
 declare module 'lcms-wasm' {
   export interface Lcms {
     cmsOpenProfileFromMem(data: Uint8Array, size: number): number

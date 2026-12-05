@@ -19,7 +19,7 @@ function publicFiles(dir = 'public'): string[] {
  */
 function serviceWorker(): Plugin {
   return {
-    name: 'pigmento-sw',
+    name: 'pixora-sw',
     apply: 'build',
     generateBundle(_, bundle) {
       const files = ['./', ...Object.keys(bundle).map(f => './' + f), ...publicFiles().map(f => './' + f)].filter(f => !f.endsWith('.map') && f !== './sw.js')
@@ -27,10 +27,10 @@ function serviceWorker(): Plugin {
       this.emitFile({
         type: 'asset', fileName: 'sw.js',
         source: `// Generado en el build. Precachea la app entera para usarla sin conexión.
-const CACHE = 'pigmento-${version}'
+const CACHE = 'pixora-${version}'
 const FILES = ${JSON.stringify(files)}
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())) })
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pigmento-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())) })
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pixora-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())) })
 self.addEventListener('fetch', e => {
   const req = e.request
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return

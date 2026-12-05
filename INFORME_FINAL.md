@@ -1,4 +1,4 @@
-# Informe final — Pigmento (2026-12-05)
+# Informe final — Pixora (2026-12-05)
 
 Editor de imágenes por capas 100 % en el navegador. Fases 0 a 6 completadas, con una excepción declarada:
 **documentos de 16 bits** (Fase 5) no se incluyeron. Motivo y plan en PENDIENTES.md.
@@ -50,7 +50,7 @@ p95 cumplen siempre. No se midió con lápiz gráfico real ni en otras GPU.
 | Abrir PNG/JPG/WebP (también arrastrando) | Funciona | Semitransparencias: ±1 nivel (decodificador del navegador) |
 | Importar como capa | Funciona | |
 | Exportar PNG/JPEG/WebP con calidad | Funciona | |
-| Proyecto `.pigmento` (guardar/abrir, validado) | Funciona | Guarda capas, grupos, máscaras, ajustes, textos, formas, estilos, selección y guías |
+| Proyecto `.pixora` (guardar/abrir, validado) | Funciona | Guarda capas, grupos, máscaras, ajustes, textos, formas, estilos, selección y guías |
 | Autoguardado y recuperación | Funciona | OPFS, incremental, en un worker |
 | Abrir/exportar PSD con informe | Funciona | Detalle en COMPATIBILIDAD_PSD.md; no probado con PSD de Photoshop real |
 | Revelado RAW | Funciona | Probado con DNG sintético; LibRaw cubre cientos de cámaras |

@@ -1,4 +1,4 @@
-import type { PigmentoDocument } from '../core/document'
+import type { PixoraDocument } from '../core/document'
 import type { BrushOptions, RGB } from '../core/paint'
 import type { FilterWorker } from '../app/filter-worker'
 import type { Viewport } from '../render/viewport'
@@ -28,7 +28,7 @@ export type ToolOption =
   | { key: string; label: string; type: 'action'; run: (ctx: ToolContext) => void; enabled?: (ctx: ToolContext) => boolean }
 
 export interface ToolContext {
-  doc: PigmentoDocument
+  doc: PixoraDocument
   view: Viewport
   fg: RGB
   bg: RGB

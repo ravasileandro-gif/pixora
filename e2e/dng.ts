@@ -13,9 +13,9 @@ export function makeDng(w = 64, h = 48): Buffer {
   const rat = (vals: number[]) => { const b = Buffer.alloc(vals.length * 8); vals.forEach((v, i) => { b.writeUInt32LE(Math.round(v * 10000), i * 8); b.writeUInt32LE(10000, i * 8 + 4) }); return b }
   const tags: Tag[] = [
     [254, 4, 1, 0], [256, 4, 1, w], [257, 4, 1, h], [258, 3, 1, 16], [259, 3, 1, 1], [262, 3, 1, 32803],
-    [271, 2, 9, ascii('Pigmento')], [272, 2, 7, ascii('Prueba')], [273, 4, 1, 0], [274, 3, 1, 1], [277, 3, 1, 1], [278, 4, 1, h],
+    [271, 2, 9, ascii('Pixora')], [272, 2, 7, ascii('Prueba')], [273, 4, 1, 0], [274, 3, 1, 1], [277, 3, 1, 1], [278, 4, 1, h],
     [279, 4, 1, pix.length], [284, 3, 1, 1], [33421, 3, 2, Buffer.from([2, 0, 2, 0])], [33422, 1, 4, Buffer.from([0, 1, 1, 2])],
-    [50706, 1, 4, Buffer.from([1, 4, 0, 0])], [50707, 1, 4, Buffer.from([1, 1, 0, 0])], [50708, 2, 16, ascii('Pigmento Prueba')],
+    [50706, 1, 4, Buffer.from([1, 4, 0, 0])], [50707, 1, 4, Buffer.from([1, 1, 0, 0])], [50708, 2, 16, ascii('Pixora Prueba')],
     [50714, 4, 1, 0], [50717, 4, 1, 65535],
     // Matriz XYZ→cámara de sRGB (D65): los colores salen razonables
     [50721, 10, 9, srat([3.2406, -1.5372, -0.4986, -0.9689, 1.8758, 0.0415, 0.0557, -0.204, 1.057])],

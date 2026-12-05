@@ -1,4 +1,4 @@
-# Pigmento
+# Pixora
 
 Editor de imágenes por capas que corre entero en el navegador. Las imágenes **nunca salen del equipo**: no hay
 servidor, todo se procesa con WebGL2, Web Workers y WebAssembly. Funciona sin conexión y se puede instalar como app.
@@ -32,18 +32,18 @@ Para probar el build localmente: `npx vite preview`.
 ## Instalar como app
 
 En Chrome o Edge, abrí la app y usá el ícono de instalar de la barra de direcciones (o el menú › Instalar
-Pigmento). Queda como app de escritorio y abre sin conexión. Firefox de escritorio no instala PWAs, pero la app
+Pixora). Queda como app de escritorio y abre sin conexión. Firefox de escritorio no instala PWAs, pero la app
 funciona sin conexión igual una vez cargada.
 
 ## Uso rápido
 
 - **Archivo › Nuevo** (Ctrl+N) o arrastrá una imagen a la ventana. Abre PNG, JPG, WebP, PSD, RAW (DNG, CR2, NEF,
-  ARW…) y proyectos `.pigmento`.
+  ARW…) y proyectos `.pixora`.
 - Herramientas a la izquierda (atajos de una letra, Mayús+letra para cambiar dentro del grupo), opciones arriba,
   paneles a la derecha (Capas, Historial, Pincel, Propiedades, Acciones; se reordenan arrastrando el título).
 - **Ctrl+Z / Ctrl+Mayús+Z** deshacer y rehacer; el panel Historial salta a cualquier paso.
 - **Archivo › Guardar proyecto** (Ctrl+S) guarda todo (capas, máscaras, ajustes, textos, formas, estilos,
-  selección y guías) en un `.pigmento`. Además hay **autoguardado** en el navegador: si se cierra la pestaña, al
+  selección y guías) en un `.pixora`. Además hay **autoguardado** en el navegador: si se cierra la pestaña, al
   volver ofrece recuperar el trabajo.
 - **Exportar**: PNG/JPEG/WebP (Ctrl+Mayús+E), PSD y TIFF CMYK con perfil ICC.
 

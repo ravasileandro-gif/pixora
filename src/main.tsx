@@ -6,7 +6,7 @@ import { App } from './ui/App'
 
 const editor = new Editor()
 // Gancho para pruebas de punta a punta y para medir rendimiento desde la consola.
-;(window as unknown as { __pigmento: Editor }).__pigmento = editor
+;(window as unknown as { __pixora: Editor }).__pixora = editor
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App editor={editor} /></StrictMode>)
 

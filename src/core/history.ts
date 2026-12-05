@@ -1,14 +1,14 @@
-import type { PigmentoDocument } from './document'
+import type { PixoraDocument } from './document'
 
 export interface Command {
   label: string
-  apply(doc: PigmentoDocument): void
-  revert(doc: PigmentoDocument): void
+  apply(doc: PixoraDocument): void
+  revert(doc: PixoraDocument): void
   /** Memoria que retiene el comando (para el presupuesto del historial). */
   bytes: number
 }
 
-export function command(label: string, apply: (d: PigmentoDocument) => void, revert: (d: PigmentoDocument) => void, bytes = 0): Command {
+export function command(label: string, apply: (d: PixoraDocument) => void, revert: (d: PixoraDocument) => void, bytes = 0): Command {
   return { label, apply, revert, bytes }
 }
 
@@ -20,8 +20,8 @@ export class History {
   maxSteps = 100
   /** Cuántos pasos se descartaron por presupuesto (el panel lo muestra). */
   dropped = 0
-  private readonly doc: PigmentoDocument
-  constructor(doc: PigmentoDocument) { this.doc = doc }
+  private readonly doc: PixoraDocument
+  constructor(doc: PixoraDocument) { this.doc = doc }
 
   /** Aplica y registra. */
   run(cmd: Command) {

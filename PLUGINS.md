@@ -1,7 +1,7 @@
-# API de plugins de Pigmento (v1)
+# API de plugins de Pixora (v1)
 
 Un plugin es un **módulo JavaScript (ES)** que se carga desde **Plugins › Cargar plugin…**. Corre en la misma
-página que Pigmento, **con los mismos permisos** (no hay sandbox): puede leer y cambiar tus documentos. Cargá solo
+página que Pixora, **con los mismos permisos** (no hay sandbox): puede leer y cambiar tus documentos. Cargá solo
 plugins de fuentes en las que confíes. Los plugins se cargan por sesión (hay que volver a cargarlos al abrir la app).
 
 ## Forma del módulo
@@ -17,12 +17,12 @@ export default {
 }
 ```
 
-## `api` (PigmentoAPI)
+## `api` (PixoraAPI)
 
 | Miembro | Qué hace |
 |---|---|
 | `version` | Versión de la API (`1`). |
-| `registerFilter({ id, label, run(img) })` | Agrega un filtro al menú **Plugins**. `run` recibe `{ w, h, c, data }` (RGBA no premultiplicado en `Uint8ClampedArray`, o 1 canal si se edita una máscara) y devuelve una imagen del **mismo tamaño y canales** (puede ser `async`). Pigmento lo aplica a la selección (o a toda la capa), mezcla el borde de la selección y lo registra en el historial (se deshace con Ctrl+Z). |
+| `registerFilter({ id, label, run(img) })` | Agrega un filtro al menú **Plugins**. `run` recibe `{ w, h, c, data }` (RGBA no premultiplicado en `Uint8ClampedArray`, o 1 canal si se edita una máscara) y devuelve una imagen del **mismo tamaño y canales** (puede ser `async`). Pixora lo aplica a la selección (o a toda la capa), mezcla el borde de la selección y lo registra en el historial (se deshace con Ctrl+Z). |
 | `addMenuItem({ label, run() })` | Agrega un comando al menú **Plugins**. |
 | `registerTool(tool)` | Agrega una herramienta a la barra. Usa la misma interfaz que las herramientas propias (`src/tools/types.ts`: `pointerDown/Move/Up`, `cancel`, `options`, `drawOverlay`…). |
 | `getDocumentInfo()` | `{ width, height, layers: [{ id, name, kind }], activeLayerId }`. |
@@ -31,7 +31,7 @@ export default {
 | `status(msg)` | Mensaje en la barra de estado. |
 | `onChange(fn)` | Aviso cuando cambia el documento; devuelve la función para dejar de escuchar. |
 
-Errores: si `run` o `activate` lanzan una excepción, Pigmento la muestra en la barra de estado y no cambia nada.
+Errores: si `run` o `activate` lanzan una excepción, Pixora la muestra en la barra de estado y no cambia nada.
 
 ## Ejemplo
 

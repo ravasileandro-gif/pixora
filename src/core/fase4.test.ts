@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { validateMacros } from '../app/macros'
 import { anchorOffset, changeCanvas, flatten } from './canvas'
-import { PigmentoDocument, newRasterLayer } from './document'
+import { PixoraDocument, newRasterLayer } from './document'
 import { Stroke, fillMasked, type BrushOptions } from './paint'
 import { rectPath } from './path'
 import { TileRecorder, TiledSurface } from './surface'
@@ -48,7 +48,7 @@ describe('dinámicas de pincel', () => {
 
 describe('lienzo', () => {
   it('cambiar el lienzo mueve píxeles, texto, forma, selección y guías; se deshace', () => {
-    const doc = new PigmentoDocument(100, 100)
+    const doc = new PixoraDocument(100, 100)
     const l = newRasterLayer('A')
     fillMasked(l.pixels, new TileRecorder(), { x: 10, y: 10, w: 5, h: 5 }, null, null, [1, 2, 3], 1)
     l.text = { text: 't', x: 10, y: 20, font: 'serif', size: 10, bold: false, italic: false, align: 'left', color: [0, 0, 0] }
@@ -69,7 +69,7 @@ describe('lienzo', () => {
   })
 
   it('acoplar reemplaza las capas y se deshace', () => {
-    const doc = new PigmentoDocument(10, 10)
+    const doc = new PixoraDocument(10, 10)
     doc.layers.push(newRasterLayer('A'), newRasterLayer('B'))
     flatten(doc, new TiledSurface(4))
     expect(doc.layers.map(l => l.name)).toEqual(['Fondo'])

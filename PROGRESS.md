@@ -28,7 +28,7 @@ Verificado: `npm run lint`, `npm run typecheck`, `npm test` (sin tests todavía)
 **Funciona** (cada herramienta con test de flujo y deshacer, en Edge, Chrome y Firefox):
 
 - Documento: nuevo (presets, fondo blanco/transparente/color), abrir PNG/JPG/WebP (también arrastrando), importar como
-  capa, exportar PNG/JPEG/WebP con calidad, guardar y reabrir proyecto `.pigmento` (validado al abrir).
+  capa, exportar PNG/JPEG/WebP con calidad, guardar y reabrir proyecto `.pixora` (validado al abrir).
 - Capas: crear, duplicar, borrar, reordenar (botones, arrastrar, Ctrl+[ / Ctrl+]), ocultar, bloquear, renombrar
   (doble clic), opacidad (un solo paso de historial por arrastre) y **los 27 modos de fusión** (no solo los 4 pedidos),
   verificados píxel a píxel contra la referencia en CPU.
@@ -84,7 +84,7 @@ Problemas encontrados al medir y corregidos: la caché de GPU no respetaba el pr
   enfoque), ruido, pixelar. Respetan la selección y funcionan sobre máscaras.
 - **Degradado** lineal y radial (frontal→fondo, frontal→transparente, invertir, Mayús = 45°).
 - **Texto**: capas de texto editables (fuente, tamaño, negrita, cursiva, alineación, varias líneas); rasterizar.
-- Proyecto `.pigmento` v2 (lee v1) con todo lo anterior.
+- Proyecto `.pixora` v2 (lee v1) con todo lo anterior.
 
 **Verificado:** lint, typecheck, 27 unitarios, build, e2e: 45 en Edge, 45 en Chrome, 45 en Firefox (135 en total).
 Capturas: `docs/capturas/fase-2-*.png`.
@@ -109,7 +109,7 @@ bug corregido: la LUT de los ajustes se enlazaba en la unidad de textura del acu
 - **Retoque**: tampón de clonar (Alt+clic, alineado, capa o todas), pincel corrector, parche (interpolación desde el
   borde, pull-push), desenfocar, enfocar, dedo, sobreexponer y subexponer (por rango), esponja (saturar/desaturar).
 - **PSD**: importar y exportar con informe de compatibilidad; ver `COMPATIBILIDAD_PSD.md`.
-- `.pigmento` guarda formas y estilos (validados al abrir).
+- `.pixora` guarda formas y estilos (validados al abrir).
 
 Dependencia nueva: **ag-psd 34** (MIT, publicada el 2026-12-04) — requisito del pedido para PSD.
 

@@ -5,7 +5,7 @@ import { readPsd, writePsd, type Layer as PsdLayer, type Psd } from 'ag-psd'
 import type { Adjustment, LevelsChannel } from '../core/adjust'
 import { defaultAdjustment } from '../core/adjust'
 import { BLEND_MODES, type BlendMode } from '../core/blend'
-import { PigmentoDocument, newAdjustmentLayer, newGroup, newRasterLayer, type EffectSpec, type Layer } from '../core/document'
+import { PixoraDocument, newAdjustmentLayer, newGroup, newRasterLayer, type EffectSpec, type Layer } from '../core/document'
 import { contentBounds } from '../core/selection'
 import { TileRecorder, TiledSurface } from '../core/surface'
 
@@ -40,7 +40,7 @@ function to8(data: ArrayLike<number>, bits: number): Uint8ClampedArray {
   return out
 }
 
-export function importPsd(buf: ArrayBuffer): { doc: PigmentoDocument; report: PsdReport } {
+export function importPsd(buf: ArrayBuffer): { doc: PixoraDocument; report: PsdReport } {
   let psd: Psd
   try {
     psd = readPsd(buf, { useImageData: true, skipThumbnail: true, skipLinkedFilesData: true, skipCompositeImageData: true })
@@ -52,7 +52,7 @@ export function importPsd(buf: ArrayBuffer): { doc: PigmentoDocument; report: Ps
   const bits = psd.bitsPerChannel ?? 8
   if (bits !== 8) report.lost.push(`Profundidad de ${bits} bits por canal: se convirtió a 8 bits.`)
   if (psd.colorMode !== undefined && psd.colorMode !== 3) report.lost.push(`Modo de color ${['mapa de bits', 'escala de grises', 'indexado', 'RGB', 'CMYK', '', '', 'multicanal', 'duotono', 'Lab'][psd.colorMode] ?? psd.colorMode}: se convirtió a RGB.`)
-  const doc = new PigmentoDocument(psd.width, psd.height)
+  const doc = new PixoraDocument(psd.width, psd.height)
 
   const pixelsOf = (l: { left?: number; top?: number; imageData?: { width: number; height: number; data: ArrayLike<number> } }) => {
     const s = new TiledSurface(4)
@@ -85,7 +85,7 @@ export function importPsd(buf: ArrayBuffer): { doc: PigmentoDocument; report: Ps
       layer = r
     }
     const mode = toOurMode(pl.blendMode)
-    if (!mode) report.lost.push(`«${where}»: modo de fusión «${pl.blendMode}» no existe en Pigmento (queda en Normal).`)
+    if (!mode) report.lost.push(`«${where}»: modo de fusión «${pl.blendMode}» no existe en Pixora (queda en Normal).`)
     if (layer.kind !== 'group') layer.blendMode = mode ?? 'normal'
     else if (!layer.passThrough) layer.blendMode = mode ?? 'normal'
     layer.opacity = pl.opacity ?? 1
@@ -173,7 +173,7 @@ function mapEffects(e: Record<string, unknown>, where: string, report: PsdReport
 }
 
 /** Exporta a PSD. `composite` es la imagen compuesta (RGBA del documento) para miniaturas y visores. */
-export function exportPsd(doc: PigmentoDocument, composite: Uint8ClampedArray): { data: ArrayBuffer; report: PsdReport } {
+export function exportPsd(doc: PixoraDocument, composite: Uint8ClampedArray): { data: ArrayBuffer; report: PsdReport } {
   const report: PsdReport = { kept: [], rasterized: [], lost: [] }
   const toPsd = (l: Layer, path: string): PsdLayer => {
     const where = path ? `${path} › ${l.name}` : l.name

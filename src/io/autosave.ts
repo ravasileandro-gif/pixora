@@ -1,7 +1,7 @@
 // Autoguardado incremental en OPFS: un archivo por tile (nombre único por versión) + manifest.json.
 // Solo se escriben los tiles nuevos o cambiados; al final se borran los que el manifiesto ya no usa.
 
-import type { PigmentoDocument } from '../core/document'
+import type { PixoraDocument } from '../core/document'
 import type { TiledSurface } from '../core/surface'
 import type { AutosaveMsg } from './autosave.worker'
 import { buildHeader, docFromHeader, validateHeader } from './project'
@@ -22,7 +22,7 @@ export class Autosave {
   lastSaved: Date | null = null
 
   /** Guarda el documento; si ya hay un guardado en curso, espera a que termine. */
-  async save(doc: PigmentoDocument) {
+  async save(doc: PixoraDocument) {
     while (this.running) await this.running
     this.running = this.run(doc).finally(() => { this.running = null })
     return this.running
@@ -31,7 +31,7 @@ export class Autosave {
   private worker: Worker | null = null
   private reqId = 0
 
-  private async run(doc: PigmentoDocument) {
+  private async run(doc: PixoraDocument) {
     // La compresión y las escrituras van en un worker; acá solo se arma la foto y se mandan copias en tandas
     this.worker ??= new Worker(new URL('./autosave.worker.ts', import.meta.url), { type: 'module' })
     const worker = this.worker
@@ -78,7 +78,7 @@ export class Autosave {
     } catch { return null }
   }
 
-  static async restore(): Promise<PigmentoDocument> {
+  static async restore(): Promise<PixoraDocument> {
     const d = await dir(false)
     const m = JSON.parse(await (await (await d.getFileHandle('manifest.json')).getFile()).text()) as { header: unknown; files: string[] }
     const header = validateHeader(m.header)

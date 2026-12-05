@@ -1,7 +1,7 @@
 import { initializeCanvas } from 'ag-psd'
 import { describe, expect, it } from 'vitest'
 import { defaultAdjustment } from '../core/adjust'
-import { PigmentoDocument, newAdjustmentLayer, newGroup, newRasterLayer, type RasterLayer } from '../core/document'
+import { PixoraDocument, newAdjustmentLayer, newGroup, newRasterLayer, type RasterLayer } from '../core/document'
 import { fillMasked } from '../core/paint'
 import { TileRecorder, TiledSurface } from '../core/surface'
 import { exportPsd, importPsd } from './psd'
@@ -10,7 +10,7 @@ import { exportPsd, importPsd } from './psd'
 initializeCanvas(() => { throw new Error('sin canvas en Node') }, (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }) as ImageData)
 
 function sample() {
-  const doc = new PigmentoDocument(300, 200)
+  const doc = new PixoraDocument(300, 200)
   const bg = newRasterLayer('Fondo')
   fillMasked(bg.pixels, new TileRecorder(), doc.bounds, null, null, [250, 240, 230], 1)
   const a = newRasterLayer('Rojo')
@@ -35,7 +35,7 @@ describe('PSD', () => {
     expect(report.rasterized.some(r => r.includes('Texto'))).toBe(true)
     const { doc: back, report: r2 } = importPsd(data)
     expect([back.width, back.height]).toEqual([300, 200])
-    const names = (d: PigmentoDocument) => d.allLayers().map(l => `${l.kind}:${l.name}:${l.blendMode}`)
+    const names = (d: PixoraDocument) => d.allLayers().map(l => `${l.kind}:${l.name}:${l.blendMode}`)
     expect(names(back)).toEqual(names(doc))
     const ga = back.allLayers().find(l => l.name === 'Rojo') as RasterLayer
     expect(ga.opacity).toBeCloseTo(0.8, 2)

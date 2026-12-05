@@ -54,7 +54,7 @@ function Shell() {
     },
     saveProject: async () => {
       const blob = await ed.saveProjectBlob()
-      downloadBlob(blob, ed.fileName + '.pigmento')
+      downloadBlob(blob, ed.fileName + '.pixora')
       ed.status('Proyecto guardado.')
     },
     exportPsd: async () => { downloadBlob(await ed.exportPsdBlob(), ed.fileName + '.psd'); ed.status('PSD exportado.') },
@@ -90,7 +90,7 @@ function Shell() {
         }} />
       </div>
       <StatusBar />
-      <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pigmento,.psd,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw" data-testid="abrir" onChange={onFile('open')} />
+      <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pixora,.psd,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw" data-testid="abrir" onChange={onFile('open')} />
       <input ref={iccInput} type="file" hidden accept=".icc,.icm" data-testid="cargar-icc" onChange={async e => {
         const f = e.target.files?.[0]
         e.target.value = ''
@@ -114,7 +114,7 @@ function Shell() {
       {dialog === 'batch' && <BatchDialog onClose={() => setDialog(null)} />}
       {dialog === 'plugin' && (
         <Dialog title="Cargar plugin" onClose={() => setDialog(null)}>
-          <p className="mb-2">Un plugin es un archivo JavaScript que corre con los mismos permisos que Pigmento: puede leer y cambiar tus documentos. Cargá solo plugins de fuentes en las que confíes.</p>
+          <p className="mb-2">Un plugin es un archivo JavaScript que corre con los mismos permisos que Pixora: puede leer y cambiar tus documentos. Cargá solo plugins de fuentes en las que confíes.</p>
           <p className="mb-3 text-neutral-400">Cómo escribir uno: PLUGINS.md. Ejemplo: plugins/invertir-colores.js.</p>
           <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => setDialog(null)}>Cancelar</button><button type="button" className={primary} onClick={() => { setDialog(null); ui.pickFile('plugin') }}>Elegir archivo…</button></div>
         </Dialog>
@@ -139,7 +139,7 @@ function MenuBar({ ui }: { ui: UiApi }) {
   return (
     <header className="flex h-8 items-center gap-1 border-b border-black/40 bg-[#1f2126] px-2">
       <img src="/logo.svg" alt="" className="mr-2 h-5 w-5" />
-      <span className="mr-3 font-semibold tracking-wide text-white">Pigmento</span>
+      <span className="mr-3 font-semibold tracking-wide text-white">Pixora</span>
       <nav aria-label="Menú principal" className="flex">
         {[...MENUS, pluginsMenu(ed)].map(m => (
           <div key={m.label} className="relative" onPointerDown={e => e.stopPropagation()}>

@@ -1,6 +1,6 @@
 {
-  "name": "Pigmento — editor de imágenes",
-  "short_name": "Pigmento",
+  "name": "Pixora — editor de imágenes",
+  "short_name": "Pixora",
   "description": "Editor de imágenes por capas que funciona en el navegador, sin conexión y sin subir tus imágenes.",
   "lang": "es",
   "start_url": "./",
@@ -15,6 +15,6 @@
     { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "file_handlers": [
-    { "action": "./", "accept": { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"], "application/octet-stream": [".pigmento", ".psd"] } }
+    { "action": "./", "accept": { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"], "application/octet-stream": [".pixora", ".psd"] } }
   ]
 }

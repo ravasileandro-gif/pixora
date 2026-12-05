@@ -1,4 +1,4 @@
-# Manual de Pigmento
+# Manual de Pixora
 
 Todo lo que modifica el documento se puede deshacer (Ctrl+Z) y aparece en el panel **Historial**. Las herramientas
 que solo cambian la vista (Mano, Zoom) o el color elegido (Cuentagotas) no dejan pasos de historial.
@@ -60,7 +60,7 @@ Las capas de **texto** y de **forma** se editan como tales; para pintarles encim
 
 ## Menús
 
-- **Archivo**: nuevo, abrir (imágenes, PSD, RAW, `.pigmento`), importar como capa, guardar proyecto, exportar
+- **Archivo**: nuevo, abrir (imágenes, PSD, RAW, `.pixora`), importar como capa, guardar proyecto, exportar
   imagen, exportar PSD (con informe de compatibilidad), exportar CMYK (TIFF), procesar por lotes.
 - **Edición**: deshacer/rehacer, rellenar, borrar, transformación libre.
 - **Imagen**: tamaño de imagen (bilineal; textos y formas se escalan sin perder calidad), tamaño de lienzo (con
@@ -93,5 +93,5 @@ exportan e importan como JSON. Los trazos a mano no se graban.
 
 ## Guardado
 
-- **Proyecto `.pigmento`**: guarda todo para seguir después.
+- **Proyecto `.pixora`**: guarda todo para seguir después.
 - **Autoguardado**: automático, en el almacenamiento del navegador; al volver se ofrece recuperar.

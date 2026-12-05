@@ -94,7 +94,7 @@ export function newAdjustmentLayer(name: string, adjustment: Adjustment): Adjust
 
 export type EditTarget = 'pixels' | 'mask'
 
-export class PigmentoDocument {
+export class PixoraDocument {
   width: number
   height: number
   /** Raíz del árbol, de abajo hacia arriba. */
@@ -131,7 +131,7 @@ export class PigmentoDocument {
 
   /** La capa, la lista que la contiene, su índice y el grupo padre (null en la raíz). */
   locate(id: string | null): { layer: Layer; list: Layer[]; index: number; parent: GroupLayer | null } | null {
-    const find = (list: Layer[], parent: GroupLayer | null): ReturnType<PigmentoDocument['locate']> => {
+    const find = (list: Layer[], parent: GroupLayer | null): ReturnType<PixoraDocument['locate']> => {
       for (let i = 0; i < list.length; i++) {
         const l = list[i]!
         if (l.id === id) return { layer: l, list, index: i, parent }

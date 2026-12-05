@@ -1,4 +1,4 @@
-# Pigmento — Arquitectura
+# Pixora — Arquitectura
 
 Editor de imágenes por capas, 100 % en el navegador. Este documento es la Fase 0: decisiones, modelo de datos,
 estrategia de tiles e historial, límites de memoria, riesgos y las mediciones del prototipo (`prototipo/`).
@@ -16,7 +16,7 @@ estrategia de tiles e historial, límites de memoria, riesgos y las mediciones d
 | **Acumuladores en RGBA16F** cuando existe `EXT_color_buffer_float` (casi universal en WebGL2) | Sin bandas al encadenar 20 fusiones; además es la base de los documentos de 16 bits. | RGBA8 en toda la cadena. |
 | **Todo cambio del documento es un `Command` reversible**; el pincel guarda solo los tiles tocados (copia al primer toque) | Deshacer en menos de 200 ms medido (6–145 ms). | Instantáneas completas. |
 | **Estado de UI**: el motor emite eventos y React se suscribe con `useSyncExternalStore` | Es nativo de React, sin otra dependencia. | Zustand: no hace falta para esto. |
-| **Proyecto propio `.pigmento`**: JSON + tiles comprimidos con `CompressionStream` (nativo) | Sin dependencias y guarda exacto. | ZIP con una librería. |
+| **Proyecto propio `.pixora`**: JSON + tiles comprimidos con `CompressionStream` (nativo) | Sin dependencias y guarda exacto. | ZIP con una librería. |
 | **Autoguardado incremental en OPFS**: un archivo por tile, solo se reescribe lo cambiado | Guardar 1 GB entero cada vez es inviable. | IndexedDB con blobs enteros. |
 
 ## Capas del código (obligatorio)
@@ -27,7 +27,7 @@ src/
   render/   compositor WebGL2 por tiles, shaders de fusión, vista (zoom/paneo), overlays.
   tools/    una herramienta = un objeto que cumple la interfaz `Tool`. Agregar una no toca el motor.
   filters/  funciones puras (ImageBuffer -> ImageBuffer) que corren en workers.
-  io/       importar/exportar PNG/JPG/WebP, proyecto .pigmento, PSD (fase 3), autoguardado.
+  io/       importar/exportar PNG/JPG/WebP, proyecto .pixora, PSD (fase 3), autoguardado.
   ui/       React: paneles, menús, atajos. Solo dibuja la interfaz y llama a comandos.
 ```
 
@@ -59,7 +59,7 @@ interface AdjustmentLayer extends LayerBase { kind: 'adjustment'; adjustment: Ad
 interface TextLayer  extends LayerBase { kind: 'text'; pixels: TiledSurface; text: TextSpec }  // rasteriza su texto
 interface ShapeLayer extends LayerBase { kind: 'shape'; pixels: TiledSurface; path: PathSpec } // fase 3
 
-class PigmentoDocument {
+class PixoraDocument {
   width; height; format; layers: LayerNode[] /*abajo → arriba*/; activeLayerId
   selection: TiledSurface | null                // null = todo seleccionado
   history: History

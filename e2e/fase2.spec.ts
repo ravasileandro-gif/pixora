@@ -6,8 +6,8 @@ const menu = async (page: Page, m: string, item: string) => {
   await page.getByRole('button', { name: m, exact: true }).click()
   await page.getByRole('menuitem', { name: item }).click()
 }
-const sel = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => window.__pigmento.doc.selection?.getPixel(x!, y!)[0] ?? 0, [x, y])
-const fillFg = async (page: Page, rgb: [number, number, number]) => { await page.evaluate(c => window.__pigmento.setFg(c), rgb); await page.keyboard.press('Alt+Backspace') }
+const sel = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => window.__pixora.doc.selection?.getPixel(x!, y!)[0] ?? 0, [x, y])
+const fillFg = async (page: Page, rgb: [number, number, number]) => { await page.evaluate(c => window.__pixora.setFg(c), rgb); await page.keyboard.press('Alt+Backspace') }
 
 test.describe('máscaras, recorte y grupos', () => {
   test('máscara de capa: ocultar todo, pintar para revelar, deshacer', async ({ page }) => {
@@ -16,8 +16,8 @@ test.describe('máscaras, recorte y grupos', () => {
     await fillFg(page, [255, 0, 0])
     await menu(page, 'Capa', 'Máscara: ocultar todo')
     expect(await composite(page, 100, 100)).toEqual([255, 255, 255, 255])
-    expect(await page.evaluate(() => window.__pigmento.doc.editTarget)).toBe('mask')
-    await page.evaluate(() => window.__pigmento.setFg([255, 255, 255]))
+    expect(await page.evaluate(() => window.__pixora.doc.editTarget)).toBe('mask')
+    await page.evaluate(() => window.__pixora.setFg([255, 255, 255]))
     await tool(page, 'Pincel')
     await drag(page, [[50, 100], [350, 100]])
     expect(await composite(page, 200, 100)).toEqual([255, 0, 0, 255])
@@ -38,10 +38,10 @@ test.describe('máscaras, recorte y grupos', () => {
     expect((await composite(page, 50, 50))[3]).toBe(255)
     expect((await composite(page, 200, 200))[3]).toBe(0)
     await menu(page, 'Capa', 'Aplicar máscara')
-    expect(await page.evaluate(() => window.__pigmento.doc.activeLayer!.mask)).toBeNull()
-    expect(await page.evaluate(() => { const l = window.__pigmento.doc.activeLayer!; return l.kind === 'raster' ? l.pixels.getPixel(200, 200)[3] : -1 })).toBe(0)
+    expect(await page.evaluate(() => window.__pixora.doc.activeLayer!.mask)).toBeNull()
+    expect(await page.evaluate(() => { const l = window.__pixora.doc.activeLayer!; return l.kind === 'raster' ? l.pixels.getPixel(200, 200)[3] : -1 })).toBe(0)
     await undo(page)
-    expect(await page.evaluate(() => !!window.__pigmento.doc.activeLayer!.mask)).toBe(true)
+    expect(await page.evaluate(() => !!window.__pixora.doc.activeLayer!.mask)).toBe(true)
   })
 
   test('máscara de recorte: la capa de arriba solo se ve donde hay base', async ({ page }) => {
@@ -64,19 +64,19 @@ test.describe('máscaras, recorte y grupos', () => {
     await start(page)
     await page.getByLabel('Nueva capa', { exact: true }).click()
     await fillFg(page, [255, 0, 0])
-    await page.evaluate(() => window.__pigmento.setLayer(window.__pigmento.doc.activeLayerId!, { blendMode: 'multiply' }))
+    await page.evaluate(() => window.__pixora.setLayer(window.__pixora.doc.activeLayerId!, { blendMode: 'multiply' }))
     await page.keyboard.press('Control+g')
-    expect(await page.evaluate(() => window.__pigmento.doc.layers.map(l => l.kind))).toEqual(['raster', 'group'])
+    expect(await page.evaluate(() => window.__pixora.doc.layers.map(l => l.kind))).toEqual(['raster', 'group'])
     // Paso a través: multiplicar contra el fondo blanco = rojo
     expect(await composite(page, 10, 10)).toEqual([255, 0, 0, 255])
     // Aislado: el multiplicar se resuelve dentro del grupo (sobre transparente) → rojo igual; opacidad 50 % → rosa
-    await page.evaluate(() => window.__pigmento.setLayer(window.__pigmento.doc.activeLayerId!, { passThrough: false, opacity: 0.5 }))
+    await page.evaluate(() => window.__pixora.setLayer(window.__pixora.doc.activeLayerId!, { passThrough: false, opacity: 0.5 }))
     const c = await composite(page, 10, 10)
     expect(c[0]).toBe(255); expect(c[1]).toBeGreaterThan(120); expect(c[1]).toBeLessThan(135)
     await page.keyboard.press('Control+Shift+g')
-    expect(await page.evaluate(() => window.__pigmento.doc.layers.map(l => l.kind))).toEqual(['raster', 'raster'])
+    expect(await page.evaluate(() => window.__pixora.doc.layers.map(l => l.kind))).toEqual(['raster', 'raster'])
     await undo(page)
-    expect(await page.evaluate(() => window.__pigmento.doc.layers.map(l => l.kind))).toEqual(['raster', 'group'])
+    expect(await page.evaluate(() => window.__pixora.doc.layers.map(l => l.kind))).toEqual(['raster', 'group'])
     await page.screenshot({ path: 'docs/capturas/fase-2-grupos.png' })
   })
 })
@@ -91,7 +91,7 @@ test('capas de ajuste: los 5 tipos coinciden con la referencia en CPU', async ({
     { type: 'colorBalance', shadows: [30, -20, 10], midtones: [-40, 20, 50], highlights: [10, 10, -30], preserveLuminosity: true },
   ]
   const res = await page.evaluate(async adjs => {
-    const ed = window.__pigmento
+    const ed = window.__pixora
     const docMod = '/src/core/document.ts', surfMod = '/src/core/surface.ts'
     const { newAdjustmentLayer } = await import(/* @vite-ignore */ docMod)
     const { TileRecorder } = await import(/* @vite-ignore */ surfMod)
@@ -121,7 +121,7 @@ test('capas de ajuste: los 5 tipos coinciden con la referencia en CPU', async ({
 
 test('capa de ajuste desde el menú, editar en el panel y deshacer', async ({ page }) => {
   await start(page)
-  await page.evaluate(() => window.__pigmento.setFg([100, 100, 100]))
+  await page.evaluate(() => window.__pixora.setFg([100, 100, 100]))
   await page.keyboard.press('Alt+Backspace')
   await menu(page, 'Capa', 'Ajuste: Brillo/contraste')
   await page.getByRole('spinbutton', { name: 'Brillo' }).fill('100')
@@ -143,7 +143,7 @@ test.describe('selección avanzada', () => {
     expect(await sel(page, 100, 100)).toBe(255)
     expect(await sel(page, 300, 100)).toBe(0)
     await undo(page)
-    expect(await page.evaluate(() => window.__pigmento.doc.selection)).toBeNull()
+    expect(await page.evaluate(() => window.__pixora.doc.selection)).toBeNull()
   })
 
   test('selección rápida: crece por color parecido y deshace', async ({ page }) => {
@@ -198,7 +198,7 @@ test('transformación libre: escalar, rotar y perspectiva con deshacer', async (
   await fillFg(page, [255, 0, 0])
   await page.keyboard.press('Control+d')
   await page.keyboard.press('Control+t')
-  await expect.poll(() => page.evaluate(() => window.__pigmento.toolId)).toBe('transform')
+  await expect.poll(() => page.evaluate(() => window.__pixora.toolId)).toBe('transform')
   // Esquina inferior derecha de (200,200) a (300,250): escala no proporcional
   await drag(page, [[200, 200], [300, 250]])
   await page.keyboard.press('Enter')
@@ -262,7 +262,7 @@ test.describe('filtros (worker, vista previa y deshacer)', () => {
 
 test('degradado lineal frontal → fondo y deshacer', async ({ page }) => {
   await start(page)
-  await page.evaluate(() => { window.__pigmento.setFg([0, 0, 0]); window.__pigmento.setBg([255, 255, 255]) })
+  await page.evaluate(() => { window.__pixora.setFg([0, 0, 0]); window.__pixora.setBg([255, 255, 255]) })
   await tool(page, 'Degradado')
   await drag(page, [[0, 150], [400, 150]])
   const mid = await composite(page, 200, 150)
@@ -274,14 +274,14 @@ test('degradado lineal frontal → fondo y deshacer', async ({ page }) => {
 
 test('texto: crear, volver a editar y deshacer', async ({ page }) => {
   await start(page)
-  await page.evaluate(() => window.__pigmento.setFg([200, 0, 0]))
+  await page.evaluate(() => window.__pixora.setFg([200, 0, 0]))
   await tool(page, 'Texto')
   await click(page, 40, 60)
   const area = page.getByRole('textbox', { name: 'Texto' })
   await area.fill('Hola')
   await area.press('Control+Enter')
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.activeLayer?.name)).toBe('Hola')
-  const red = await page.evaluate(() => { const l = window.__pigmento.doc.activeLayer!; return l.kind === 'raster' ? l.pixels.tiles.size > 0 && !!l.text : false })
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.activeLayer?.name)).toBe('Hola')
+  const red = await page.evaluate(() => { const l = window.__pixora.doc.activeLayer!; return l.kind === 'raster' ? l.pixels.tiles.size > 0 && !!l.text : false })
   expect(red).toBe(true)
   await page.screenshot({ path: 'docs/capturas/fase-2-texto.png' })
   // Volver a editar
@@ -289,11 +289,11 @@ test('texto: crear, volver a editar y deshacer', async ({ page }) => {
   await page.mouse.click(c.x, c.y)
   await area.fill('Chau')
   await area.press('Control+Enter')
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.activeLayer?.name)).toBe('Chau')
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.activeLayer?.name)).toBe('Chau')
   await undo(page)
-  expect(await page.evaluate(() => window.__pigmento.doc.activeLayer?.name)).toBe('Hola')
+  expect(await page.evaluate(() => window.__pixora.doc.activeLayer?.name)).toBe('Hola')
   await undo(page)
-  expect(await page.evaluate(() => window.__pigmento.doc.allLayers().length)).toBe(1)
+  expect(await page.evaluate(() => window.__pixora.doc.allLayers().length)).toBe(1)
 })
 
 test('rasterizar texto: después se puede pintar encima; deshacer vuelve a texto', async ({ page }) => {
@@ -302,7 +302,7 @@ test('rasterizar texto: después se puede pintar encima; deshacer vuelve a texto
   await click(page, 40, 60)
   await page.getByRole('textbox', { name: 'Texto' }).fill('Hola')
   await page.getByRole('textbox', { name: 'Texto' }).press('Control+Enter')
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.activeLayer?.name)).toBe('Hola')
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.activeLayer?.name)).toBe('Hola')
   // Sobre una capa de texto el pincel no pinta (avisa)
   await tool(page, 'Pincel')
   await drag(page, [[20, 200], [300, 200]])
@@ -313,5 +313,5 @@ test('rasterizar texto: después se puede pintar encima; deshacer vuelve a texto
   expect(await historyLabels(page)).toEqual(['Texto', 'Rasterizar texto', 'Pincel'])
   await undo(page)
   await undo(page)
-  expect(await page.evaluate(() => { const l = window.__pigmento.doc.activeLayer!; return l.kind === 'raster' && !!l.text })).toBe(true)
+  expect(await page.evaluate(() => { const l = window.__pixora.doc.activeLayer!; return l.kind === 'raster' && !!l.text })).toBe(true)
 })

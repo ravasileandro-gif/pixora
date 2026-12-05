@@ -1,7 +1,7 @@
 // Caché de estilos de capa: recalcula en el worker cuando cambian los píxeles, la máscara o los parámetros.
 // Mientras se recalcula, el compositor sigue usando el resultado anterior (el estilo «llega» un instante después).
 
-import type { PigmentoDocument, RasterLayer } from '../core/document'
+import type { PixoraDocument, RasterLayer } from '../core/document'
 import { TileRecorder, TiledSurface, intersect } from '../core/surface'
 import { effectsMargin } from '../filters/effects'
 import type { FilterWorker } from './filter-worker'
@@ -21,8 +21,8 @@ export class FxCache {
   private map = new WeakMap<RasterLayer, Entry>()
   private timer = 0
   private readonly worker: FilterWorker
-  private readonly emit: (doc: PigmentoDocument, keys: Set<number>) => void
-  constructor(worker: FilterWorker, emit: (doc: PigmentoDocument, keys: Set<number>) => void) {
+  private readonly emit: (doc: PixoraDocument, keys: Set<number>) => void
+  constructor(worker: FilterWorker, emit: (doc: PixoraDocument, keys: Set<number>) => void) {
     this.worker = worker
     this.emit = emit
   }
@@ -33,17 +33,17 @@ export class FxCache {
   private signature(l: RasterLayer) { return `${sig(l.pixels)}|${l.maskEnabled ? sig(l.mask) : '-'}|${JSON.stringify(l.effects)}` }
 
   /** Programa el recálculo de las capas cuyo estilo quedó viejo. */
-  refresh(doc: PigmentoDocument, delay = 120) {
+  refresh(doc: PixoraDocument, delay = 120) {
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => { void this.run(doc) }, delay)
   }
 
   /** ¿Hay estilos por calcular o en cálculo? (lo usan los tests) */
-  pending(doc: PigmentoDocument) {
+  pending(doc: PixoraDocument) {
     return doc.allLayers().some(l => l.kind === 'raster' && enabled(l) && (this.map.get(l)?.sig !== this.signature(l) || this.map.get(l)?.computing))
   }
 
-  private async run(doc: PigmentoDocument) {
+  private async run(doc: PixoraDocument) {
     for (const l of doc.allLayers()) {
       if (l.kind !== 'raster') continue
       const e = this.map.get(l)

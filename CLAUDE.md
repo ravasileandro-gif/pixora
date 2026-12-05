@@ -1,4 +1,4 @@
-# Pigmento
+# Pixora
 
 Editor de imágenes por capas, 100 % en el navegador (Chrome, Edge, Firefox de escritorio). Sin backend: las
 imágenes nunca salen del equipo. Diseño en `ARCHITECTURE.md`; estado en `PROGRESS.md`; lo que no se pudo,
@@ -27,7 +27,7 @@ en Node) y Playwright (flujos y píxeles, contra Edge instalado: canal `msedge`)
 - `Uint8ClampedArray` ya redondea al asignar: no sumar 0,5.
 - Un array de tile registrado en el historial no se muta nunca: escribir siempre vía `TileRecorder.mutable()`.
 - La UI se re-renderiza con `editor.bump()`; los cambios solo de píxeles no la tocan.
-- `window.__pigmento` es el editor (lo usan e2e y medición).
+- `window.__pixora` es el editor (lo usan e2e y medición).
 
 ## Reglas
 

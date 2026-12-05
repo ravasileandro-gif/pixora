@@ -45,7 +45,7 @@ export function ActionsPanel() {
         <div className="flex flex-wrap gap-1">
           <button type="button" className={small} disabled={!sel || !!rec} onClick={() => sel && ed.play(sel).catch(e => ed.status((e as Error).message))}>Reproducir</button>
           <button type="button" className={small} disabled={!sel} onClick={() => { if (sel) { ed.deleteMacro(sel); setSel(null) } }}>Eliminar</button>
-          <button type="button" className={small} disabled={!ed.macros.length} onClick={() => downloadBlob(ed.exportMacros(), 'acciones-pigmento.json')}>Exportar</button>
+          <button type="button" className={small} disabled={!ed.macros.length} onClick={() => downloadBlob(ed.exportMacros(), 'acciones-pixora.json')}>Exportar</button>
           <button type="button" className={small} onClick={() => file.current?.click()}>Importar</button>
           <input ref={file} type="file" hidden accept=".json,application/json" data-testid="importar-acciones" onChange={async e => {
             const f = e.target.files?.[0]
@@ -147,7 +147,7 @@ export function BatchDialog({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-3">
         {!ed.macros.length && <p className="text-[#ffd27a]">Primero grabá una acción en el panel Acciones (Ventana › Acciones).</p>}
         <label>Acción<select value={macro} onChange={e => setMacro(e.target.value)} className={field} aria-label="Acción a aplicar">{ed.macros.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-        <label>Imágenes<input type="file" multiple accept="image/png,image/jpeg,image/webp,.psd,.pigmento" data-testid="lote-archivos" onChange={e => setFiles([...(e.target.files ?? [])])} className={field} /></label>
+        <label>Imágenes<input type="file" multiple accept="image/png,image/jpeg,image/webp,.psd,.pixora" data-testid="lote-archivos" onChange={e => setFiles([...(e.target.files ?? [])])} className={field} /></label>
         <div className="grid grid-cols-2 gap-2">
           <label>Formato<select value={type} onChange={e => setType(e.target.value as ExportType)} className={field}><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select></label>
           {type !== 'image/png' && <label>Calidad: {q}<input type="range" min={1} max={100} value={q} onChange={e => setQ(Number(e.target.value))} className="w-full accent-[#e0533d]" /></label>}

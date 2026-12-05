@@ -9,7 +9,7 @@ const menu = async (page: Page, m: string, item: string) => {
 /** Rellena un rectángulo de la capa activa con un color (vía selección + Alt+Retroceso) y deselecciona. */
 async function rect(page: Page, x0: number, y0: number, x1: number, y1: number, rgb: [number, number, number]) {
   await page.evaluate(([a, b, c, d, col]) => {
-    const ed = window.__pigmento
+    const ed = window.__pixora
     ed.setFg(col as [number, number, number])
     const mod = '/src/core/selection.ts'
     return (import(/* @vite-ignore */ mod) as Promise<typeof import('../src/core/selection')>).then(m => {
@@ -36,7 +36,7 @@ test.describe('retoque', () => {
   test('pincel corrector: trae la textura del origen con el color del destino', async ({ page }) => {
     await start(page)
     await page.evaluate(() => { // origen con rayas, destino gris oscuro liso
-      const ed = window.__pigmento, l = ed.doc.activeLayer as import('../src/core/document').RasterLayer
+      const ed = window.__pixora, l = ed.doc.activeLayer as import('../src/core/document').RasterLayer
       const d = new Uint8ClampedArray(400 * 300 * 4)
       for (let y = 0; y < 300; y++) for (let x = 0; x < 400; x++) { const v = x < 200 ? (x % 8 < 4 ? 160 : 100) : 60; d.set([v, v, v, 255], (y * 400 + x) * 4) }
       const mod = '/src/core/surface.ts'
@@ -112,14 +112,14 @@ test.describe('pluma y formas', () => {
     await click(page, 100, 50) // cerrar
     const opts = page.getByRole('toolbar', { name: 'Opciones de herramienta' })
     await opts.getByRole('button', { name: 'Hacer selección' }).click()
-    expect(await page.evaluate(() => window.__pigmento.doc.selection?.getPixel(200, 100)[0])).toBe(255)
+    expect(await page.evaluate(() => window.__pixora.doc.selection?.getPixel(200, 100)[0])).toBe(255)
     await page.keyboard.press('Control+d')
-    await page.evaluate(() => window.__pigmento.setFg([0, 128, 255]))
+    await page.evaluate(() => window.__pixora.setFg([0, 128, 255]))
     await opts.getByRole('button', { name: 'Rellenar' }).click()
     expect(await composite(page, 200, 100)).toEqual([0, 128, 255, 255])
     await opts.getByRole('button', { name: 'Contornear (pincel)' }).click()
     await opts.getByRole('button', { name: 'Crear forma' }).click()
-    expect(await page.evaluate(() => { const l = window.__pigmento.doc.activeLayer!; return l.kind === 'raster' && !!l.shape })).toBe(true)
+    expect(await page.evaluate(() => { const l = window.__pixora.doc.activeLayer!; return l.kind === 'raster' && !!l.shape })).toBe(true)
     expect(await historyLabels(page)).toEqual(['Trazado a selección', 'Deseleccionar', 'Rellenar trazado', 'Contornear trazado', 'Nueva forma'])
     await page.screenshot({ path: 'docs/capturas/fase-3-pluma.png' })
     for (let i = 0; i < 5; i++) await undo(page)
@@ -128,7 +128,7 @@ test.describe('pluma y formas', () => {
 
   test('rectángulo y elipse: capas de forma con estilo editable y deshacer', async ({ page }) => {
     await start(page)
-    await page.evaluate(() => window.__pigmento.setFg([10, 160, 60]))
+    await page.evaluate(() => window.__pixora.setFg([10, 160, 60]))
     await tool(page, 'Rectángulo')
     await drag(page, [[50, 50], [150, 150]])
     expect(await composite(page, 100, 100)).toEqual([10, 160, 60, 255])
@@ -169,7 +169,7 @@ test('PSD: exportar y volver a abrir conserva capas, grupos y máscaras; informe
   await start(page)
   await page.getByLabel('Nueva capa', { exact: true }).click()
   await rect(page, 50, 50, 150, 150, [0, 0, 255])
-  await page.evaluate(() => { const ed = window.__pigmento; ed.setLayer(ed.doc.activeLayerId!, { blendMode: 'multiply', opacity: 0.5 }); ed.addMask('reveal'); ed.groupActive() })
+  await page.evaluate(() => { const ed = window.__pixora; ed.setLayer(ed.doc.activeLayerId!, { blendMode: 'multiply', opacity: 0.5 }); ed.addMask('reveal'); ed.groupActive() })
   await tool(page, 'Texto')
   await click(page, 220, 60)
   await page.getByRole('textbox', { name: 'Texto' }).fill('PSD')
@@ -181,8 +181,8 @@ test('PSD: exportar y volver a abrir conserva capas, grupos y máscaras; informe
   await page.getByRole('button', { name: 'Entendido' }).click()
   const buf = await readFile((await dl.path())!)
   await page.getByTestId('abrir').setInputFiles({ name: 'prueba.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: buf })
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.allLayers().map(l => `${l.kind}:${l.name}`))).toEqual(['raster:Fondo', 'group:Grupo', 'raster:Capa 2', 'raster:PSD'])
-  expect(await page.evaluate(() => { const l = window.__pigmento.doc.allLayers()[2]!; return [l.blendMode, l.opacity.toFixed(2), !!l.mask] })).toEqual(['multiply', '0.50', true])
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.allLayers().map(l => `${l.kind}:${l.name}`))).toEqual(['raster:Fondo', 'group:Grupo', 'raster:Capa 2', 'raster:PSD'])
+  expect(await page.evaluate(() => { const l = window.__pixora.doc.allLayers()[2]!; return [l.blendMode, l.opacity.toFixed(2), !!l.mask] })).toEqual(['multiply', '0.50', true])
   // El PSD guarda la opacidad en un byte (0,5 → 128/255): ±1 nivel
   const after = await composite(page, 100, 100)
   after.forEach((v, i) => expect(Math.abs(v - before[i]!)).toBeLessThanOrEqual(1))

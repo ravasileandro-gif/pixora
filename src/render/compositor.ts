@@ -1,6 +1,6 @@
 import { buildLUT, isLutAdjustment, type Adjustment } from '../core/adjust'
 import { blendIndex, type BlendMode } from '../core/blend'
-import type { Layer, PigmentoDocument, RasterLayer } from '../core/document'
+import type { Layer, PixoraDocument, RasterLayer } from '../core/document'
 import { TILE, intersect, keyTx, keyTy, tileKey, tilesInRect, type Rect, type TiledSurface } from '../core/surface'
 import { Program, makeQuad, makeTexture } from './gl'
 import { ADJUST_FS, COMPOSITE_FS, COPY_FS, LERP_FS, QUAD_VS } from './shaders'
@@ -16,7 +16,7 @@ const MIP_LEVELS = 9 // 256 → 1
  */
 export class Compositor {
   private readonly gl: WebGL2RenderingContext
-  private readonly getDoc: () => PigmentoDocument
+  private readonly getDoc: () => PixoraDocument
   /** Compuesto de vista por clave de tile. Sin entrada = tile transparente. */
   readonly comp = new Map<number, WebGLTexture>()
   private readonly dirty = new Set<number>()
@@ -44,7 +44,7 @@ export class Compositor {
   /** Estilos de capa ya calculados (los provee el editor). */
   private readonly getFx: (l: RasterLayer) => { below: TiledSurface | null; above: TiledSurface | null } | null
 
-  constructor(gl: WebGL2RenderingContext, getDoc: () => PigmentoDocument, getFx: Compositor['getFx'] = () => null) {
+  constructor(gl: WebGL2RenderingContext, getDoc: () => PixoraDocument, getFx: Compositor['getFx'] = () => null) {
     this.gl = gl
     this.getDoc = getDoc
     this.getFx = getFx

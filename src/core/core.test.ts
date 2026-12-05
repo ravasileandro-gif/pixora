@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { compositePixel } from './blend'
 import { addLayer, commitPixels, deleteLayer, moveLayer, setLayerProps } from './commands'
-import { PigmentoDocument, newRasterLayer } from './document'
+import { PixoraDocument, newRasterLayer } from './document'
 import { Stroke, fillMasked, floodMask, type BrushOptions } from './paint'
 import { combineSelection, contentBounds, ellipsePoints, fullMask, maskAt, polygonMask, rectPoints } from './selection'
 import { TILE, TileRecorder, TiledSurface, clipSurface, tileKey, translateSurface } from './surface'
@@ -11,7 +11,7 @@ const brush = (o: Partial<BrushOptions> = {}): BrushOptions => ({
 })
 
 function docWithLayer(w = 600, h = 400) {
-  const doc = new PigmentoDocument(w, h)
+  const doc = new PixoraDocument(w, h)
   const layer = newRasterLayer('Capa 1')
   doc.layers.push(layer)
   doc.activeLayerId = layer.id

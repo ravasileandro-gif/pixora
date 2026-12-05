@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 /** Disposición de los paneles: orden, ocultos, plegados y ancho. Se guarda en localStorage. */
 export interface DockLayout { order: string[]; hidden: string[]; collapsed: string[]; width: number }
-const KEY = 'pigmento:paneles'
+const KEY = 'pixora:paneles'
 export const DEFAULT_LAYOUT: DockLayout = { order: ['properties', 'brush', 'layers', 'history', 'actions'], hidden: ['actions'], collapsed: [], width: 272 }
 
 export function loadLayout(): DockLayout {

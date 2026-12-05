@@ -14,7 +14,7 @@ const SRGB = 'C:/Windows/System32/spool/drivers/color/sRGB Color Space Profile.i
 /** Imagen de prueba: círculo rojo sobre gris. */
 async function circle(page: Page) {
   await page.evaluate(async () => {
-    const ed = window.__pigmento
+    const ed = window.__pixora
     ed.newDocument(400, 300, 'white')
     const c = new OffscreenCanvas(400, 300), g = c.getContext('2d')!
     g.fillStyle = '#9aa'; g.fillRect(0, 0, 400, 300); g.fillStyle = '#c22'; g.beginPath(); g.arc(200, 150, 80, 0, 7); g.fill()
@@ -27,7 +27,7 @@ async function circle(page: Page) {
 
 test('plugins: cargar el ejemplo, aplicar su filtro con deshacer y su comando', async ({ page }) => {
   await start(page)
-  await page.evaluate(() => window.__pigmento.setFg([10, 20, 30]))
+  await page.evaluate(() => window.__pixora.setFg([10, 20, 30]))
   await page.keyboard.press('Alt+Backspace')
   await menu(page, 'Plugins', 'Cargar plugin…')
   await expect(page.getByRole('dialog', { name: 'Cargar plugin' })).toContainText('mismos permisos')
@@ -52,14 +52,14 @@ test('CMYK: perfil ICC, prueba de color y TIFF CMYK con el perfil embebido', asy
   await expect(page.getByRole('contentinfo')).toContainText('no de CMYK')
   await page.getByTestId('cargar-icc').setInputFiles(RSWOP)
   await expect(page.getByRole('contentinfo')).toContainText('Perfil CMYK')
-  await page.evaluate(() => window.__pigmento.setFg([0, 255, 0]))
+  await page.evaluate(() => window.__pixora.setFg([0, 255, 0]))
   await page.keyboard.press('Alt+Backspace')
   await menu(page, 'Vista', 'Prueba de color CMYK (activar/desactivar)')
   await expect(page.getByRole('contentinfo')).toContainText('CMYK:')
   // El verde sRGB puro está fuera de la gama SWOP: en pantalla se ve más apagado (se lee el lienzo)
   const shown = await page.evaluate(() => {
     const gl = (document.querySelector('[data-testid=lienzo]') as HTMLCanvasElement).getContext('webgl2')!
-    const v = window.__pigmento.renderer!.view, [x, y] = v.toScreen(100, 100), px = new Uint8Array(4)
+    const v = window.__pixora.renderer!.view, [x, y] = v.toScreen(100, 100), px = new Uint8Array(4)
     gl.readPixels(Math.round(x), Math.round(v.height - y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
     return [...px]
   })
@@ -87,8 +87,8 @@ test('selección de sujeto y quitar fondo con el modelo en el navegador; deshace
   await start(page)
   await circle(page)
   await menu(page, 'Selección', 'Sujeto')
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.selection?.getPixel(200, 150)[0] ?? 0), { timeout: 60_000 }).toBeGreaterThan(200)
-  expect(await page.evaluate(() => window.__pigmento.doc.selection!.getPixel(10, 10)[0])).toBeLessThan(50)
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.selection?.getPixel(200, 150)[0] ?? 0), { timeout: 60_000 }).toBeGreaterThan(200)
+  expect(await page.evaluate(() => window.__pixora.doc.selection!.getPixel(10, 10)[0])).toBeLessThan(50)
   await page.keyboard.press('Control+d')
   await menu(page, 'Capa', 'Quitar fondo')
   await expect.poll(async () => (await composite(page, 10, 10))[3], { timeout: 60_000 }).toBeLessThan(50)
@@ -108,7 +108,7 @@ test('RAW: revelar un DNG con vista previa y ajustes', async ({ page }) => {
   await page.waitForTimeout(800)
   await page.screenshot({ path: 'docs/capturas/fase-5-raw.png' })
   await dlg.getByRole('button', { name: 'Abrir' }).click()
-  await expect.poll(() => page.evaluate(() => [window.__pigmento.doc.width, window.__pigmento.doc.height]), { timeout: 30_000 }).toEqual([64, 48])
+  await expect.poll(() => page.evaluate(() => [window.__pixora.doc.width, window.__pixora.doc.height]), { timeout: 30_000 }).toEqual([64, 48])
   const left = await composite(page, 10, 20), right = await composite(page, 50, 20)
   expect(left[0]!).toBeGreaterThan(left[2]!)
   expect(right[2]!).toBeGreaterThan(right[0]!)

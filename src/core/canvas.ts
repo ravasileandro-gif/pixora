@@ -1,7 +1,7 @@
 // Operaciones que cambian el lienzo entero: recortar, tamaño de lienzo, tamaño de imagen, acoplar, guías.
 // Todas son un único paso reversible que guarda los datos de antes y de después de cada capa afectada.
 
-import { newRasterLayer, type Layer, type PigmentoDocument, type RasterLayer, type ShapeSpec, type TextSpec } from './document'
+import { newRasterLayer, type Layer, type PixoraDocument, type RasterLayer, type ShapeSpec, type TextSpec } from './document'
 import { command } from './history'
 import type { PathData } from './path'
 import { TileRecorder, clipSurface, translateSurface, type TiledSurface } from './surface'
@@ -22,9 +22,9 @@ function put(l: Layer, d: LayerData) {
 }
 
 /** Cambia datos de capas, tamaño, selección y guías en un solo paso. */
-export function replaceDocData(doc: PigmentoDocument, label: string, changes: LayerChange[],
+export function replaceDocData(doc: PixoraDocument, label: string, changes: LayerChange[],
   o: { size?: [[number, number], [number, number]]; selection?: [TiledSurface | null, TiledSurface | null]; guides?: [Guides, Guides] } = {}) {
-  const set = (d: PigmentoDocument, i: 0 | 1) => {
+  const set = (d: PixoraDocument, i: 0 | 1) => {
     for (const c of changes) put(c.layer, i ? c.after : c.before)
     if (o.size) [d.width, d.height] = o.size[i]
     if (o.selection) d.selection = o.selection[i]
@@ -41,7 +41,7 @@ export const scalePath = (p: PathData, kx: number, ky: number): PathData =>
   p.map(sp => ({ closed: sp.closed, points: sp.points.map(q => ({ x: q.x * kx, y: q.y * ky, inX: q.inX * kx, inY: q.inY * ky, outX: q.outX * kx, outY: q.outY * ky })) }))
 
 /** Desplaza todo el contenido (dx, dy) y cambia el tamaño del lienzo. Con `clip`, borra lo que queda afuera. */
-export function changeCanvas(doc: PigmentoDocument, label: string, w: number, h: number, dx: number, dy: number, clip: boolean) {
+export function changeCanvas(doc: PixoraDocument, label: string, w: number, h: number, dx: number, dy: number, clip: boolean) {
   const shift = (s: TiledSurface) => {
     const out = translateSurface(s, dx, dy)
     if (clip) clipSurface(out, { x: 0, y: 0, w, h }, new TileRecorder())
@@ -71,7 +71,7 @@ export const anchorOffset = (oldW: number, oldH: number, w: number, h: number, a
   [Math.round((w - oldW) * ax), Math.round((h - oldH) * ay)]
 
 /** Acoplar: reemplaza todas las capas por una con la imagen compuesta. */
-export function flatten(doc: PigmentoDocument, composite: TiledSurface) {
+export function flatten(doc: PixoraDocument, composite: TiledSurface) {
   const before = doc.layers, beforeActive = doc.activeLayerId
   const layer: RasterLayer = newRasterLayer('Fondo', composite)
   doc.history.run(command('Acoplar imagen', d => {
@@ -84,7 +84,7 @@ export function flatten(doc: PigmentoDocument, composite: TiledSurface) {
 }
 
 /** Reemplaza las guías (agregar, mover, borrar). */
-export function setGuides(doc: PigmentoDocument, guides: Guides, label: string) {
+export function setGuides(doc: PixoraDocument, guides: Guides, label: string) {
   const before = doc.guides
   doc.history.run(command(label, d => { d.guides = guides; d.emit({ structure: true }) }, d => { d.guides = before; d.emit({ structure: true }) }))
 }

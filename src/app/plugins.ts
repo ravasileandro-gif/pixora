@@ -19,7 +19,7 @@ export interface PluginFilter {
 
 export interface PluginMenuItem { label: string; run(): void | Promise<void> }
 
-export interface PigmentoAPI {
+export interface PixoraAPI {
   readonly version: number
   /** Agrega una herramienta a la barra (misma interfaz que las propias: src/tools/types.ts). */
   registerTool(tool: Tool): void
@@ -39,16 +39,16 @@ export interface PigmentoAPI {
   onChange(fn: () => void): () => void
 }
 
-export interface PigmentoPlugin {
+export interface PixoraPlugin {
   id: string
   name: string
   version: string
-  activate(api: PigmentoAPI): void | Promise<void>
+  activate(api: PixoraAPI): void | Promise<void>
 }
 
 export interface LoadedPlugin { id: string; name: string; version: string; filters: PluginFilter[]; menu: PluginMenuItem[] }
 
-export function makeApi(ed: Editor, loaded: LoadedPlugin): PigmentoAPI {
+export function makeApi(ed: Editor, loaded: LoadedPlugin): PixoraAPI {
   return {
     version: PLUGIN_API_VERSION,
     registerTool(tool) {
@@ -84,9 +84,9 @@ export function makeApi(ed: Editor, loaded: LoadedPlugin): PigmentoAPI {
 }
 
 /** Valida la forma del módulo de un plugin. */
-export function checkPlugin(p: unknown): PigmentoPlugin {
+export function checkPlugin(p: unknown): PixoraPlugin {
   const o = p as Record<string, unknown>
   if (!o || typeof o.id !== 'string' || !/^[a-z0-9-]{1,50}$/.test(o.id) || typeof o.name !== 'string' || typeof o.version !== 'string' || typeof o.activate !== 'function')
-    throw new Error('El archivo no es un plugin de Pigmento (falta id, name, version o activate).')
-  return o as unknown as PigmentoPlugin
+    throw new Error('El archivo no es un plugin de Pixora (falta id, name, version o activate).')
+  return o as unknown as PixoraPlugin
 }

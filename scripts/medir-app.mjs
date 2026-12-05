@@ -22,11 +22,11 @@ const gpu = await page.evaluate(() => {
 })
 console.log('GPU:', gpu)
 
-if (process.env.NOAUTOSAVE) await page.evaluate(() => { window.__pigmento.autosave.save = async () => {} })
+if (process.env.NOAUTOSAVE) await page.evaluate(() => { window.__pixora.autosave.save = async () => {} })
 
 // 1) Documento y capas (sin historial: solo armar el caso de prueba)
 const open = await page.evaluate(async () => {
-  const ed = window.__pigmento
+  const ed = window.__pixora
   const { newRasterLayer } = await import('/src/core/document.ts')
   const { fillMasked } = await import('/src/core/paint.ts')
   const { TileRecorder } = await import('/src/core/surface.ts')
@@ -47,7 +47,7 @@ console.log(`Abrir 20 capas llenas (${open.mib.toFixed(0)} MiB): compuesto compl
 await page.waitForTimeout(500)
 
 // 2) Pincel con eventos de mouse reales, zoom 100 %
-await page.evaluate(() => { const ed = window.__pigmento; ed.zoomActual(); ed.setTool('brush'); ed.setOption('size', 40); ed.setFg([220, 40, 40]) })
+await page.evaluate(() => { const ed = window.__pixora; ed.zoomActual(); ed.setTool('brush'); ed.setOption('size', 40); ed.setFg([220, 40, 40]) })
 await page.waitForTimeout(300)
 const box = await page.getByTestId('lienzo-entrada').boundingBox()
 await page.evaluate(() => {
@@ -56,30 +56,30 @@ await page.evaluate(() => {
   const rec = t => { window.__frames.push(t - last); last = t; if (window.__rec) requestAnimationFrame(rec) }
   window.__rec = true
   requestAnimationFrame(rec)
-  window.__pigmento.renderer.frameTimes.length = 0
+  window.__pixora.renderer.frameTimes.length = 0
 })
 const cx = box.x + box.width / 2, cy = box.y + box.height / 2
 await page.mouse.move(cx - 500, cy)
 await page.mouse.down()
 for (let i = 0; i <= 240; i++) await page.mouse.move(cx - 500 + i * 4, cy + Math.sin(i / 15) * 200)
 await page.mouse.up()
-const brush = await page.evaluate(() => { window.__rec = false; return { frames: window.__frames.slice(2), draw: [...window.__pigmento.renderer.frameTimes] } })
+const brush = await page.evaluate(() => { window.__rec = false; return { frames: window.__frames.slice(2), draw: [...window.__pixora.renderer.frameTimes] } })
 console.log('Pincel r=20 (241 eventos): intervalo entre cuadros', stats(brush.frames))
 console.log('  trabajo de render por cuadro', stats(brush.draw))
 
 // 2b) Pincel grande (300 px, dureza 0)
-await page.evaluate(() => { const ed = window.__pigmento; ed.setOption('size', 300); ed.setOption('hardness', 0); window.__frames = []; window.__rec = true
+await page.evaluate(() => { const ed = window.__pixora; ed.setOption('size', 300); ed.setOption('hardness', 0); window.__frames = []; window.__rec = true
   let last = performance.now(); const rec = t => { window.__frames.push(t - last); last = t; if (window.__rec) requestAnimationFrame(rec) }; requestAnimationFrame(rec) })
 await page.mouse.move(cx - 500, cy + 100)
 await page.mouse.down()
 for (let i = 0; i <= 240; i++) await page.mouse.move(cx - 500 + i * 4, cy + 100 + Math.cos(i / 15) * 150)
 await page.mouse.up()
 console.log('Pincel 300 px dureza 0: intervalo entre cuadros', stats(await page.evaluate(() => { window.__rec = false; return window.__frames.slice(2) })))
-await page.evaluate(() => window.__pigmento.undo())
+await page.evaluate(() => window.__pixora.undo())
 
 // 3) Deshacer: hasta que el compuesto está al día y dibujado
 const undo = await page.evaluate(async () => {
-  const ed = window.__pigmento, r = ed.renderer
+  const ed = window.__pixora, r = ed.renderer
   const t0 = performance.now()
   ed.undo()
   r.draw()
@@ -90,7 +90,7 @@ console.log(`Deshacer el trazo: ${undo.toFixed(1)} ms`)
 
 // 4) Zoom y paneo animados
 const zoom = await page.evaluate(async () => {
-  const ed = window.__pigmento, v = ed.renderer.view, out = []
+  const ed = window.__pixora, v = ed.renderer.view, out = []
   let last = performance.now()
   for (let f = 0; f < 120; f++) {
     v.zoom = 0.15 + 1.5 * (0.5 + 0.5 * Math.sin(f / 20)); v.panX = -f * 10; v.panY = -f * 5
@@ -101,7 +101,7 @@ const zoom = await page.evaluate(async () => {
   return out.slice(2)
 })
 console.log('Zoom/paneo:', stats(zoom))
-const mem = await page.evaluate(() => ({ gpu: window.__pigmento.renderer.compositor.gpuBytes / 2 ** 20, hist: window.__pigmento.doc.history.bytes / 2 ** 20 }))
+const mem = await page.evaluate(() => ({ gpu: window.__pixora.renderer.compositor.gpuBytes / 2 ** 20, hist: window.__pixora.doc.history.bytes / 2 ** 20 }))
 console.log(`GPU estimada: ${mem.gpu.toFixed(0)} MiB · historial: ${mem.hist.toFixed(1)} MiB`)
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
 await browser.close()

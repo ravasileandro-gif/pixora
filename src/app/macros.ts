@@ -41,7 +41,7 @@ export function describeStep(s: Step): string {
   }
 }
 
-const KEY = 'pigmento:acciones'
+const KEY = 'pixora:acciones'
 
 export function loadMacros(): Macro[] {
   try { return validateMacros(JSON.parse(localStorage.getItem(KEY) ?? '[]')) } catch { return [] }

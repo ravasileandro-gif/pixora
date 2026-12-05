@@ -1,4 +1,4 @@
-import type { DocChange, PigmentoDocument, RasterLayer } from '../core/document'
+import type { DocChange, PixoraDocument, RasterLayer } from '../core/document'
 import { TILE, intersect, tileKey, tilesInRect, type TiledSurface } from '../core/surface'
 import { Compositor } from './compositor'
 import { Program, makeQuad } from './gl'
@@ -14,7 +14,7 @@ export class Renderer {
   readonly canvas: HTMLCanvasElement
   readonly gl: WebGL2RenderingContext
   compositor!: Compositor
-  private doc: PigmentoDocument
+  private doc: PixoraDocument
   private checker!: Program
   private tile!: Program
   private ants!: Program
@@ -34,7 +34,7 @@ export class Renderer {
   /** Estilos de capa calculados (los conecta el editor). */
   fx: (l: RasterLayer) => { below: TiledSurface | null; above: TiledSurface | null } | null = () => null
 
-  constructor(canvas: HTMLCanvasElement, doc: PigmentoDocument) {
+  constructor(canvas: HTMLCanvasElement, doc: PixoraDocument) {
     this.canvas = canvas
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: true, preserveDrawingBuffer: true })
     if (!gl) throw new Error('Este navegador no tiene WebGL2.')
@@ -68,7 +68,7 @@ export class Renderer {
     if (this.proofData) this.setProof(this.proofData) // tras perder el contexto
   }
 
-  setDocument(doc: PigmentoDocument) {
+  setDocument(doc: PixoraDocument) {
     this.unsub()
     this.doc = doc
     this.compositor.markAll()

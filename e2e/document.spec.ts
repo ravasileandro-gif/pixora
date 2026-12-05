@@ -11,14 +11,14 @@ test('nuevo documento desde el diálogo', async ({ page }) => {
   await dlg.getByLabel('Alto (px)').fill('480')
   await dlg.getByLabel('Fondo').selectOption('transparent')
   await dlg.getByRole('button', { name: 'Crear' }).click()
-  expect(await page.evaluate(() => [window.__pigmento.doc.width, window.__pigmento.doc.height, window.__pigmento.doc.layers.length])).toEqual([640, 480, 1])
+  expect(await page.evaluate(() => [window.__pixora.doc.width, window.__pixora.doc.height, window.__pixora.doc.layers.length])).toEqual([640, 480, 1])
   expect((await composite(page, 10, 10))[3]).toBe(0)
 })
 
 test('capas: crear, duplicar, reordenar, ocultar, opacidad, borrar; todo con deshacer', async ({ page }) => {
   await start(page)
   await page.getByLabel('Nueva capa', { exact: true }).click()
-  await page.evaluate(() => window.__pigmento.setFg([255, 0, 0]))
+  await page.evaluate(() => window.__pixora.setFg([255, 0, 0]))
   await page.keyboard.press('Alt+Backspace')
   expect(await composite(page, 5, 5)).toEqual([255, 0, 0, 255])
   await page.getByRole('slider', { name: 'Opacidad de capa' }).fill('50')
@@ -29,7 +29,7 @@ test('capas: crear, duplicar, reordenar, ocultar, opacidad, borrar; todo con des
   await page.getByRole('button', { name: 'Duplicar capa' }).click()
   await page.getByRole('button', { name: 'Bajar capa' }).click()
   await page.getByRole('button', { name: 'Eliminar capa' }).click()
-  const names = () => page.evaluate(() => window.__pigmento.doc.layers.map(l => l.name))
+  const names = () => page.evaluate(() => window.__pixora.doc.layers.map(l => l.name))
   expect(await names()).toEqual(['Fondo', 'Capa 2'])
   expect(await historyLabels(page)).toEqual(['Nueva capa', 'Rellenar', 'Opacidad de capa', 'Duplicar capa', 'Reordenar capa', 'Eliminar capa'])
   // El panel de historial salta a cualquier paso
@@ -45,16 +45,16 @@ test('renombrar capa con doble clic', async ({ page }) => {
   await page.getByRole('tree', { name: 'Lista de capas' }).getByText('Fondo').dblclick()
   await page.getByRole('textbox', { name: 'Nombre de capa' }).fill('Cielo')
   await page.keyboard.press('Enter')
-  expect(await page.evaluate(() => window.__pigmento.doc.layers[0]!.name)).toBe('Cielo')
+  expect(await page.evaluate(() => window.__pixora.doc.layers[0]!.name)).toBe('Cielo')
   await undo(page)
-  expect(await page.evaluate(() => window.__pigmento.doc.layers[0]!.name)).toBe('Fondo')
+  expect(await page.evaluate(() => window.__pixora.doc.layers[0]!.name)).toBe('Fondo')
 })
 
 test('los 27 modos de fusión del shader coinciden con la referencia en CPU', async ({ page }) => {
   await start(page, 256, 1, 'transparent')
   // Fondo: degradé de colores; arriba: otro degradé semitransparente
   const results = await page.evaluate(async (modes) => {
-    const ed = window.__pigmento
+    const ed = window.__pixora
     const out: Record<string, number[][]> = {}
     const base = ed.doc.layers[0]! as import('../src/core/document').RasterLayer
     const mk = (f: (x: number) => number[]) => { const d = new Uint8ClampedArray(256 * 4); for (let x = 0; x < 256; x++) d.set(f(x), x * 4); return d }
@@ -99,10 +99,10 @@ test('abrir PNG, exportar PNG/JPEG/WebP', async ({ page, browserName }) => {
     return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())]
   })
   await page.getByTestId('abrir').setInputFiles({ name: 'tri.png', mimeType: 'image/png', buffer: Buffer.from(png) })
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.width)).toBe(3)
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.width)).toBe(3)
   expect(await composite(page, 1, 1)).toEqual([0, 255, 0, 255])
   // Firefox abre los .webp descargados en una pestaña y no emite el evento de descarga: ahí se verifica el blob
-  if (browserName === 'firefox') expect(await page.evaluate(async () => (await window.__pigmento.exportBlob('image/webp', 0.9)).type)).toBe('image/webp')
+  if (browserName === 'firefox') expect(await page.evaluate(async () => (await window.__pixora.exportBlob('image/webp', 0.9)).type)).toBe('image/webp')
   const formats = [['PNG (con transparencia)', 'png'], ['JPEG (sin transparencia, fondo blanco)', 'jpg'], ...(browserName === 'firefox' ? [] : [['WebP', 'webp']])] as const
   for (const [fmt, ext] of formats) {
     await page.keyboard.press('Control+Shift+E')
@@ -120,7 +120,7 @@ test('guardar proyecto y reabrirlo conserva capas, modos y selección', async ({
   await start(page)
   await page.getByLabel('Nueva capa', { exact: true }).click()
   await page.evaluate(() => {
-    const ed = window.__pigmento
+    const ed = window.__pixora
     ed.setFg([0, 0, 200]); ed.fill('fg')
     ed.setLayer(ed.doc.activeLayerId!, { blendMode: 'multiply', opacity: 0.6, name: 'Azul' })
   })
@@ -128,47 +128,47 @@ test('guardar proyecto y reabrirlo conserva capas, modos y selección', async ({
   await drag(page, [[10, 10], [50, 50]])
   const before = await composite(page, 20, 20)
   const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')])
-  expect(dl.suggestedFilename()).toBe('Sin título.pigmento')
+  expect(dl.suggestedFilename()).toBe('Sin título.pixora')
   const buf = await readFile((await dl.path())!)
-  await page.evaluate(() => window.__pigmento.newDocument(100, 100, 'white'))
-  await page.getByTestId('abrir').setInputFiles({ name: 'p.pigmento', mimeType: 'application/octet-stream', buffer: buf })
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.layers.map(l => `${l.name}/${l.blendMode}/${l.opacity}`))).toEqual(['Fondo/normal/1', 'Azul/multiply/0.6'])
+  await page.evaluate(() => window.__pixora.newDocument(100, 100, 'white'))
+  await page.getByTestId('abrir').setInputFiles({ name: 'p.pixora', mimeType: 'application/octet-stream', buffer: buf })
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.layers.map(l => `${l.name}/${l.blendMode}/${l.opacity}`))).toEqual(['Fondo/normal/1', 'Azul/multiply/0.6'])
   expect(await composite(page, 20, 20)).toEqual(before)
-  expect(await page.evaluate(() => window.__pigmento.doc.selection?.getPixel(20, 20)[0])).toBe(255)
+  expect(await page.evaluate(() => window.__pixora.doc.selection?.getPixel(20, 20)[0])).toBe(255)
 })
 
-test('un archivo .pigmento dañado se rechaza con un mensaje claro', async ({ page }) => {
+test('un archivo .pixora dañado se rechaza con un mensaje claro', async ({ page }) => {
   await start(page)
-  await page.getByTestId('abrir').setInputFiles({ name: 'malo.pigmento', mimeType: 'application/octet-stream', buffer: Buffer.from('PIGMENTO basura') })
+  await page.getByTestId('abrir').setInputFiles({ name: 'malo.pixora', mimeType: 'application/octet-stream', buffer: Buffer.from('PIXORA basura') })
   await expect(page.getByRole('contentinfo')).toContainText(/Archivo de proyecto|No es un archivo/)
-  expect(await page.evaluate(() => window.__pigmento.doc.width)).toBe(400)
+  expect(await page.evaluate(() => window.__pixora.doc.width)).toBe(400)
 })
 
 test('autoguardado: tras recargar ofrece recuperar el trabajo', async ({ page }) => {
   await start(page)
   await page.getByLabel('Nueva capa', { exact: true }).click()
-  await page.evaluate(() => { window.__pigmento.setFg([9, 99, 199]); window.__pigmento.fill('fg') })
+  await page.evaluate(() => { window.__pixora.setFg([9, 99, 199]); window.__pixora.fill('fg') })
   await expect(page.getByRole('contentinfo')).toContainText('Autoguardado', { timeout: 10_000 })
   await page.reload()
   const dlg = page.getByRole('dialog', { name: 'Recuperar trabajo' })
   await dlg.getByRole('button', { name: 'Recuperar' }).click()
-  await expect.poll(() => page.evaluate(() => window.__pigmento.doc.layers.length)).toBe(2)
+  await expect.poll(() => page.evaluate(() => window.__pixora.doc.layers.length)).toBe(2)
   expect(await composite(page, 5, 5)).toEqual([9, 99, 199, 255])
 })
 
 test('atajos de herramientas y colores', async ({ page }) => {
   await start(page)
-  const cur = () => page.evaluate(() => window.__pigmento.toolId)
+  const cur = () => page.evaluate(() => window.__pixora.toolId)
   for (const [k, id] of [['v', 'move'], ['m', 'marquee-rect'], ['Shift+M', 'marquee-ellipse'], ['l', 'lasso'], ['Shift+L', 'polygon-lasso'], ['c', 'crop'], ['i', 'eyedropper'], ['b', 'brush'], ['Shift+B', 'pencil'], ['e', 'eraser'], ['g', 'gradient'], ['Shift+G', 'bucket'], ['w', 'quick-selection'], ['Shift+W', 'magic-wand'], ['t', 'text'], ['h', 'hand'], ['z', 'zoom']] as const) {
     await page.keyboard.press(k)
     expect(await cur(), k).toBe(id)
   }
-  await page.evaluate(() => window.__pigmento.setFg([1, 2, 3]))
+  await page.evaluate(() => window.__pixora.setFg([1, 2, 3]))
   await page.keyboard.press('x')
-  expect(await page.evaluate(() => window.__pigmento.bg)).toEqual([1, 2, 3])
+  expect(await page.evaluate(() => window.__pixora.bg)).toEqual([1, 2, 3])
   await page.keyboard.press('d')
-  expect(await page.evaluate(() => [window.__pigmento.fg, window.__pigmento.bg])).toEqual([[0, 0, 0], [255, 255, 255]])
+  expect(await page.evaluate(() => [window.__pixora.fg, window.__pixora.bg])).toEqual([[0, 0, 0], [255, 255, 255]])
   await page.keyboard.press('b')
   await page.keyboard.press(']')
-  expect(await page.evaluate(() => window.__pigmento.options.brush!.size)).toBe(35)
+  expect(await page.evaluate(() => window.__pixora.options.brush!.size)).toBe(35)
 })

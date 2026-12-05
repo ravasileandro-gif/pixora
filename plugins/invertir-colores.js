@@ -1,4 +1,4 @@
-// Plugin de ejemplo para Pigmento: agrega el filtro «Invertir colores» y un comando que cuenta las capas.
+// Plugin de ejemplo para Pixora: agrega el filtro «Invertir colores» y un comando que cuenta las capas.
 // Cargarlo con Plugins › Cargar plugin… y elegir este archivo. Ver PLUGINS.md.
 export default {
   id: 'invertir-colores',

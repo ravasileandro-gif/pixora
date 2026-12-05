@@ -1,16 +1,16 @@
-// Formato de proyecto .pigmento:
-//   "PIGMENTO" (8 bytes) | u32 versión | u32 largo del encabezado | encabezado JSON (UTF-8) | tiles comprimidos
+// Formato de proyecto .pixora:
+//   "PIXORA" + 2 bytes en cero (8 en total) | u32 versión | u32 largo del encabezado | encabezado JSON (UTF-8) | tiles comprimidos
 // Cada tile es el array crudo (RGBA o 1 canal) comprimido con deflate. El encabezado indica offset y largo.
 // v1: capas planas de píxeles. v2: árbol (grupos), máscaras, recorte, ajustes y texto. Se leen ambas.
 // Es un archivo que viene de afuera: todo se valida antes de usarlo.
 
 import { ADJUSTMENT_LABELS, type Adjustment } from '../core/adjust'
 import { BLEND_MODES, type BlendMode } from '../core/blend'
-import { PigmentoDocument, type EffectSpec, type Layer, type ShapeSpec, type TextSpec } from '../core/document'
+import { PixoraDocument, type EffectSpec, type Layer, type ShapeSpec, type TextSpec } from '../core/document'
 import { isPathData } from '../core/path'
 import { TILE, TiledSurface, keyTx, keyTy, nextVersion } from '../core/surface'
 
-const MAGIC = 'PIGMENTO'
+const MAGIC = 'PIXORA'
 export const PROJECT_VERSION = 2
 export const MAX_SIDE = 30000
 
@@ -25,7 +25,7 @@ interface NodeHeader {
   adjustment?: Adjustment
 }
 export interface ProjectHeader {
-  app: 'pigmento'; version: number; width: number; height: number; format: 'rgba8'
+  app: 'pixora'; version: number; width: number; height: number; format: 'rgba8'
   activeLayerId: string | null; layers: NodeHeader[]; selection: { tiles: TileRef[] } | null
   guides?: { x: number[]; y: number[] }
 }
@@ -37,7 +37,7 @@ export const deflate = (d: Uint8ClampedArray) => pipe(new Uint8Array(d.buffer as
 export const inflate = (d: Uint8Array) => pipe(d as Uint8Array<ArrayBuffer>, new DecompressionStream('deflate'))
 
 /** Todas las superficies del documento, en un orden estable. */
-export function docSurfaces(doc: PigmentoDocument): TiledSurface[] {
+export function docSurfaces(doc: PixoraDocument): TiledSurface[] {
   const out: TiledSurface[] = []
   for (const l of doc.allLayers()) { if (l.kind === 'raster') out.push(l.pixels); if (l.mask) out.push(l.mask) }
   if (doc.selection) out.push(doc.selection)
@@ -45,7 +45,7 @@ export function docSurfaces(doc: PigmentoDocument): TiledSurface[] {
 }
 
 /** Encabezado del documento con los tiles que entrega `tileRef` (lo usan el archivo y el autoguardado). */
-export async function buildHeader(doc: PigmentoDocument, tileRef: (s: TiledSurface, key: number) => Promise<TileRef>): Promise<ProjectHeader> {
+export async function buildHeader(doc: PixoraDocument, tileRef: (s: TiledSurface, key: number) => Promise<TileRef>): Promise<ProjectHeader> {
   const refs = (s: TiledSurface) => Promise.all([...s.tiles.keys()].map(k => tileRef(s, k)))
   const node = async (l: Layer): Promise<NodeHeader> => {
     const n: NodeHeader = {
@@ -58,7 +58,7 @@ export async function buildHeader(doc: PigmentoDocument, tileRef: (s: TiledSurfa
     return n
   }
   return {
-    app: 'pigmento', version: PROJECT_VERSION, width: doc.width, height: doc.height, format: 'rgba8',
+    app: 'pixora', version: PROJECT_VERSION, width: doc.width, height: doc.height, format: 'rgba8',
     activeLayerId: doc.activeLayerId,
     layers: await Promise.all(doc.layers.map(node)),
     selection: doc.selection ? { tiles: await refs(doc.selection) } : null,
@@ -66,7 +66,7 @@ export async function buildHeader(doc: PigmentoDocument, tileRef: (s: TiledSurfa
   }
 }
 
-export async function saveProject(doc: PigmentoDocument): Promise<Blob> {
+export async function saveProject(doc: PixoraDocument): Promise<Blob> {
   const chunks: Uint8Array[] = []
   let offset = 0
   const compressed = new Map<string, Uint8Array>()
@@ -145,7 +145,7 @@ function checkEffects(v: unknown) {
 export function validateHeader(h: unknown): ProjectHeader {
   if (!h || typeof h !== 'object') fail('encabezado')
   const o = h as Record<string, unknown>
-  if (o.app !== 'pigmento') fail('no es un proyecto de Pigmento')
+  if (o.app !== 'pixora') fail('no es un proyecto de Pixora')
   if (typeof o.version !== 'number' || o.version > PROJECT_VERSION) fail('versión no soportada (actualizá la app)')
   const side = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_SIDE
   if (!side(o.width) || !side(o.height)) fail('tamaño')
@@ -186,8 +186,8 @@ export function validateHeader(h: unknown): ProjectHeader {
 }
 
 /** Arma el documento desde un encabezado validado; `readTile` devuelve los bytes comprimidos. */
-export async function docFromHeader(h: ProjectHeader, readTile: (ref: TileRef) => Promise<Uint8Array>): Promise<PigmentoDocument> {
-  const doc = new PigmentoDocument(h.width, h.height)
+export async function docFromHeader(h: ProjectHeader, readTile: (ref: TileRef) => Promise<Uint8Array>): Promise<PixoraDocument> {
+  const doc = new PixoraDocument(h.width, h.height)
   const load = async (refs: TileRef[], channels: 1 | 4, fill = 0) => {
     const s = new TiledSurface(channels, fill)
     await Promise.all(refs.map(async ref => {
@@ -215,9 +215,9 @@ export async function docFromHeader(h: ProjectHeader, readTile: (ref: TileRef) =
   return doc
 }
 
-export async function loadProject(buf: ArrayBuffer): Promise<PigmentoDocument> {
+export async function loadProject(buf: ArrayBuffer): Promise<PixoraDocument> {
   const u8 = new Uint8Array(buf)
-  if (u8.length < 16 || new TextDecoder().decode(u8.subarray(0, 8)) !== MAGIC) throw new ProjectError('No es un archivo de Pigmento.')
+  if (u8.length < 16 || new TextDecoder().decode(u8.subarray(0, MAGIC.length)) !== MAGIC) throw new ProjectError('No es un archivo de Pixora.')
   const dv = new DataView(buf)
   const hlen = dv.getUint32(12, true)
   if (16 + hlen > u8.length) throw new ProjectError('Archivo de proyecto incompleto.')

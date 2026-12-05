@@ -32,7 +32,7 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('open', 'Abrir…', ['Ctrl+O'], (_e, ui) => ui.pickFile('open')),
       a('import-layer', 'Importar como capa…', ['Ctrl+Shift+O'], (_e, ui) => ui.pickFile('layer')),
       '-',
-      a('save', 'Guardar proyecto (.pigmento)', ['Ctrl+S'], (_e, ui) => ui.saveProject()),
+      a('save', 'Guardar proyecto (.pixora)', ['Ctrl+S'], (_e, ui) => ui.saveProject()),
       a('export', 'Exportar imagen…', ['Ctrl+Shift+E'], (_e, ui) => ui.openDialog('export')),
       a('export-psd', 'Exportar PSD', undefined, (_e, ui) => ui.exportPsd()),
       a('export-cmyk', 'Exportar CMYK (TIFF)', undefined, (_e, ui) => ui.exportCmyk(), e => !!e.cmykProfile),

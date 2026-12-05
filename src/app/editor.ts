@@ -4,7 +4,7 @@
 import { ADJUSTMENT_LABELS, defaultAdjustment, type Adjustment, type AdjustmentType } from '../core/adjust'
 import type { BlendMode } from '../core/blend'
 import { addLayer, commitPixels, deleteLayer, duplicateLayer, groupLayer, maskFromSelection, rasterizeLayer, setEffects, setShape, moveLayer, moveLayerTo, replaceSurfaces, revertPixels, setActiveLayer, setAdjustment, setLayerMask, setLayerProps, setSelection, ungroup } from '../core/commands'
-import { PigmentoDocument, newAdjustmentLayer, newGroup, newRasterLayer, type DocChange, type EditTarget, type EffectSpec, type ShapeSpec } from '../core/document'
+import { PixoraDocument, newAdjustmentLayer, newGroup, newRasterLayer, type DocChange, type EditTarget, type EffectSpec, type ShapeSpec } from '../core/document'
 import { fillMasked, type RGB } from '../core/paint'
 import { contentBounds, fullMask, invertSelection, isEmptyMask, maskFromBuffer } from '../core/selection'
 import { TileRecorder, TiledSurface, intersect } from '../core/surface'
@@ -32,7 +32,7 @@ import type { OptionValue, Tool, ToolContext, ToolPointer } from '../tools/types
 export type BackgroundFill = 'white' | 'transparent' | 'background'
 
 export class Editor {
-  doc: PigmentoDocument
+  doc: PixoraDocument
   renderer: Renderer | null = null
   readonly tools: Tool[] = TOOLS
   toolId = 'brush'
@@ -75,7 +75,7 @@ export class Editor {
 
   // ---------- documento ----------
   private blankDocument(w: number, h: number, fill: BackgroundFill) {
-    const doc = new PigmentoDocument(w, h)
+    const doc = new PixoraDocument(w, h)
     const layer = newRasterLayer(fill === 'transparent' ? 'Capa 1' : 'Fondo')
     if (fill !== 'transparent') fillMasked(layer.pixels, new TileRecorder(), doc.bounds, null, null, fill === 'white' ? [255, 255, 255] : this.bg, 1)
     doc.layers.push(layer)
@@ -95,7 +95,7 @@ export class Editor {
     if (c.tiles || c.structure || c.all || c.history) this.fx.refresh(this.doc)
   }
 
-  setDocument(doc: PigmentoDocument, name: string) {
+  setDocument(doc: PixoraDocument, name: string) {
     this.tool.cancel(this.ctx())
     this.doc = doc
     this.fileName = name
@@ -113,7 +113,7 @@ export class Editor {
     this.setDocument(this.blankDocument(w, h, fill), 'Sin título')
   }
 
-  /** Abre una imagen o un proyecto .pigmento como documento nuevo. */
+  /** Abre una imagen o un proyecto .pixora como documento nuevo. */
   async open(file: File) {
     try {
       if (RAW_EXT.test(file.name)) { // se revela en el diálogo de RAW
@@ -125,8 +125,8 @@ export class Editor {
         const { doc, report } = importPsd(await file.arrayBuffer())
         this.setDocument(doc, file.name.replace(/.psd$/i, ''))
         this.psdReport = { ...report, title: 'Abrir PSD: ' + file.name }
-      } else if (file.name.toLowerCase().endsWith('.pigmento')) {
-        this.setDocument(await loadProject(await file.arrayBuffer()), file.name.replace(/\.pigmento$/i, ''))
+      } else if (file.name.toLowerCase().endsWith('.pixora')) {
+        this.setDocument(await loadProject(await file.arrayBuffer()), file.name.replace(/\.pixora$/i, ''))
       } else {
         const img = await decodeImage(file)
         this.setDocument(docFromImage(img, file.name.replace(/\.[^.]+$/, '')), file.name.replace(/\.[^.]+$/, ''))
@@ -408,20 +408,20 @@ export class Editor {
   async setCmykProfile(bytes: Uint8Array) {
     const { readCmykProfile } = await import('../io/cmyk')
     this.cmykProfile = await readCmykProfile(bytes)
-    try { localStorage.setItem('pigmento:perfil-cmyk', btoa(String.fromCharCode(...bytes))) } catch { /* perfil demasiado grande para recordarlo: se usa en esta sesión */ }
+    try { localStorage.setItem('pixora:perfil-cmyk', btoa(String.fromCharCode(...bytes))) } catch { /* perfil demasiado grande para recordarlo: se usa en esta sesión */ }
     if (this.proofing) await this.setProofing(true)
     this.status(`Perfil CMYK: ${this.cmykProfile.name}`)
   }
 
   /** Recupera el perfil guardado (si hay). */
   async restoreCmykProfile() {
-    const b64 = localStorage.getItem('pigmento:perfil-cmyk')
+    const b64 = localStorage.getItem('pixora:perfil-cmyk')
     if (!b64 || this.cmykProfile) return
     try {
       const { readCmykProfile } = await import('../io/cmyk')
       this.cmykProfile = await readCmykProfile(Uint8Array.from(atob(b64), c => c.charCodeAt(0)))
       this.bump()
-    } catch { localStorage.removeItem('pigmento:perfil-cmyk') }
+    } catch { localStorage.removeItem('pixora:perfil-cmyk') }
   }
 
   /** Prueba de color en pantalla con el perfil CMYK. */
