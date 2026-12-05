@@ -1,5 +1,5 @@
 import type { PigmentoDocument } from '../core/document'
-import type { RGB } from '../core/paint'
+import type { BrushOptions, RGB } from '../core/paint'
 import type { FilterWorker } from '../app/filter-worker'
 import type { Viewport } from '../render/viewport'
 
@@ -52,6 +52,8 @@ export interface ToolContext {
   worker: FilterWorker
   /** Píxeles de dispositivo por píxel CSS del lienzo. */
   dpr: number
+  /** Opciones actuales del pincel (para contornear trazados). */
+  brushOptions(): BrushOptions
 }
 
 export interface Tool {
@@ -100,6 +102,7 @@ export function editTarget(ctx: ToolContext) {
   const t = ctx.doc.editSurface()
   if (!t) { ctx.status(l.kind === 'group' ? 'Es un grupo: agregale una máscara para pintarlo.' : 'No se puede pintar en esta capa.'); return undefined }
   if (l.kind === 'raster' && l.text && !t.isMask) { ctx.status('Es una capa de texto: editala con la herramienta Texto o rasterizala.'); return undefined }
+  if (l.kind === 'raster' && l.shape && !t.isMask) { ctx.status('Es una capa de forma: cambiá su estilo en Propiedades o rasterizala.'); return undefined }
   return t
 }
 

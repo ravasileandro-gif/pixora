@@ -1,6 +1,6 @@
 import { buildLUT, isLutAdjustment, type Adjustment } from '../core/adjust'
 import { blendIndex, type BlendMode } from '../core/blend'
-import type { Layer, PigmentoDocument } from '../core/document'
+import type { Layer, PigmentoDocument, RasterLayer } from '../core/document'
 import { TILE, intersect, keyTx, keyTy, tileKey, tilesInRect, type Rect, type TiledSurface } from '../core/surface'
 import { Program, makeQuad, makeTexture } from './gl'
 import { ADJUST_FS, COMPOSITE_FS, COPY_FS, LERP_FS, QUAD_VS } from './shaders'
@@ -41,9 +41,13 @@ export class Compositor {
   /** Medición: subidas de tile al GPU y tiles compuestos. */
   stats = { uploads: 0, composited: 0 }
 
-  constructor(gl: WebGL2RenderingContext, getDoc: () => PigmentoDocument) {
+  /** Estilos de capa ya calculados (los provee el editor). */
+  private readonly getFx: (l: RasterLayer) => { below: TiledSurface | null; above: TiledSurface | null } | null
+
+  constructor(gl: WebGL2RenderingContext, getDoc: () => PigmentoDocument, getFx: Compositor['getFx'] = () => null) {
     this.gl = gl
     this.getDoc = getDoc
+    this.getFx = getFx
     this.init()
   }
 
@@ -197,14 +201,32 @@ export class Compositor {
 
   /** ¿Hay píxeles visibles en este tile en la lista (recursivo)? */
   private hasContent(list: Layer[]): boolean {
-    return list.some(l => l.visible && l.opacity > 0 && (l.kind === 'raster' ? l.pixels.tiles.has(this.key) : l.kind === 'group' && this.hasContent(l.children)))
+    return list.some(l => l.visible && l.opacity > 0 && (l.kind === 'raster' ? l.pixels.tiles.has(this.key) || this.fxHas(l) : l.kind === 'group' && this.hasContent(l.children)))
+  }
+
+  private fxHas(l: RasterLayer) {
+    const fx = l.effects ? this.getFx(l) : null
+    return !!fx && (!!fx.below?.tiles.has(this.key) || !!fx.above?.tiles.has(this.key))
   }
 
   /** Dibuja una capa sobre `acc` (lo libera) y devuelve el nuevo acumulador. */
   private drawLayer(l: Layer, acc: WebGLTexture, keepAlpha: boolean, asBase = false): WebGLTexture {
     const mode = asBase ? 'normal' : l.blendMode, opacity = asBase ? 1 : l.opacity
     if (l.kind === 'raster') {
-      if (!l.pixels.tiles.has(this.key)) return acc
+      const has = l.pixels.tiles.has(this.key)
+      if (!keepAlpha && this.fxHas(l)) {
+        // Estilos: debajo + capa (con su máscara) + encima en un acumulador propio; después con modo y opacidad
+        const fx = this.getFx(l)!
+        let tmp = this.acquire(true)
+        const k = this.key
+        if (fx.below?.tiles.has(k)) tmp = this.compositePass(tmp, this.surfaceTex(fx.below, k), 'normal', 1, this.white, false)
+        if (has) tmp = this.compositePass(tmp, this.surfaceTex(l.pixels, k), 'normal', 1, this.maskTex(l), false)
+        if (fx.above?.tiles.has(k)) tmp = this.compositePass(tmp, this.surfaceTex(fx.above, k), 'normal', 1, this.white, false)
+        const out = this.compositePass(acc, tmp, mode, opacity, this.white, false)
+        this.release(tmp)
+        return out
+      }
+      if (!has) return acc
       return this.compositePass(acc, this.surfaceTex(l.pixels, this.key), mode, opacity, this.maskTex(l), keepAlpha)
     }
     if (l.kind === 'adjustment') {

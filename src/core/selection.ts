@@ -8,10 +8,16 @@ export type Pt = [number, number]
  * Con antialias usa 4 sub-filas por píxel y cobertura horizontal exacta en los bordes de cada tramo.
  */
 export function polygonMask(points: Pt[], clip: Rect, antialias = true): TiledSurface {
+  return polygonsMask([points], clip, antialias)
+}
+
+/** Igual que polygonMask pero con varios contornos (agujeros y figuras separadas, regla no nula). */
+export function polygonsMask(rings: Pt[][], clip: Rect, antialias = true): TiledSurface {
   const out = new TiledSurface(1)
-  if (points.length < 3) return out
+  rings = rings.filter(r => r.length >= 3)
+  if (!rings.length) return out
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const [x, y] of points) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+  for (const ring of rings) for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
   const r = intersect(clip, { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0) + 1, h: Math.ceil(y1) - Math.floor(y0) + 1 })
   if (r.w <= 0 || r.h <= 0) return out
   const buf = new Uint8ClampedArray(r.w * r.h)
@@ -23,7 +29,7 @@ export function polygonMask(points: Pt[], clip: Rect, antialias = true): TiledSu
     for (let s = 0; s < subs; s++) {
       const sy = y + (s + 0.5) / subs
       xs.length = 0
-      for (let i = 0; i < points.length; i++) {
+      for (const points of rings) for (let i = 0; i < points.length; i++) {
         const [ax, ay] = points[i]!, [bx, by] = points[(i + 1) % points.length]!
         if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) xs.push({ x: ax + ((sy - ay) / (by - ay)) * (bx - ax), d: by > ay ? 1 : -1 })
       }

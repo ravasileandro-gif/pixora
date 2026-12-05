@@ -1,5 +1,5 @@
-import type { DocChange, PigmentoDocument } from '../core/document'
-import { TILE, intersect, tileKey, tilesInRect } from '../core/surface'
+import type { DocChange, PigmentoDocument, RasterLayer } from '../core/document'
+import { TILE, intersect, tileKey, tilesInRect, type TiledSurface } from '../core/surface'
 import { Compositor } from './compositor'
 import { Program, makeQuad } from './gl'
 import { ANTS_FS, CHECKER_FS, QUAD_VS, TILE_FS } from './shaders'
@@ -29,6 +29,8 @@ export class Renderer {
   readonly frameTimes: number[] = []
   onFrame: (() => void) | null = null
   lost = false
+  /** Estilos de capa calculados (los conecta el editor). */
+  fx: (l: RasterLayer) => { below: TiledSurface | null; above: TiledSurface | null } | null = () => null
 
   constructor(canvas: HTMLCanvasElement, doc: PigmentoDocument) {
     this.canvas = canvas
@@ -44,7 +46,7 @@ export class Renderer {
 
   private init() {
     const gl = this.gl
-    this.compositor = new Compositor(gl, () => this.doc)
+    this.compositor = new Compositor(gl, () => this.doc, l => this.fx(l))
     this.checker = new Program(gl, QUAD_VS, CHECKER_FS)
     this.tile = new Program(gl, QUAD_VS, TILE_FS)
     this.ants = new Program(gl, QUAD_VS, ANTS_FS)

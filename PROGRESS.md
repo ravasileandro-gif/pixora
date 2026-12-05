@@ -95,3 +95,28 @@ p95 7,0 ms; abrir 1,9–2,1 s.
 
 Ajustes técnicos: acumuladores en float32 (antes float16: «Luz intensa» llegaba a 6,8 niveles de error);
 bug corregido: la LUT de los ajustes se enlazaba en la unidad de textura del acumulador.
+
+## Fase 3 — Herramientas avanzadas y PSD ✅ (2026-12-05)
+
+**Funciona** (cada herramienta con test de flujo y deshacer):
+
+- **Pluma Bézier**: vértices de esquina y curvos (arrastrar), cerrar en el primero, Enter, Retroceso; acciones:
+  hacer selección, rellenar, contornear con el pincel, crear forma, borrar trazado.
+- **Formas vectoriales**: rectángulo y elipse como capas de forma (trazado + relleno + trazo), estilo editable en
+  Propiedades (se re-rasteriza), rasterizar.
+- **Estilos de capa**: sombra paralela, resplandor exterior y trazo (fuera/dentro/centro), con diálogo en vivo;
+  calculados en el worker desde el alfa (con la máscara) y compuestos debajo/encima de la capa.
+- **Retoque**: tampón de clonar (Alt+clic, alineado, capa o todas), pincel corrector, parche (interpolación desde el
+  borde, pull-push), desenfocar, enfocar, dedo, sobreexponer y subexponer (por rango), esponja (saturar/desaturar).
+- **PSD**: importar y exportar con informe de compatibilidad; ver `COMPATIBILIDAD_PSD.md`.
+- `.pigmento` guarda formas y estilos (validados al abrir).
+
+Dependencia nueva: **ag-psd 34** (MIT, publicada el 2026-12-04) — requisito del pedido para PSD.
+
+Bug encontrado al probar: el parche tomaba las bajas frecuencias del interior del destino y la mancha
+sobrevivía; ahora la diferencia destino−origen se interpola solo desde el borde (membrana, pull-push).
+
+**Verificado:** lint, typecheck, 31 unitarios, build (ag-psd en un chunk aparte, se carga al abrir/exportar PSD), e2e: 58 en Edge, 58 en Chrome, 58 en Firefox (174).
+Capturas: `docs/capturas/fase-3-*.png`.
+
+**Rendimiento** (mismo caso): pincel p95 7,0 ms (máx 35); pincel 300 px p95 7,1 ms; deshacer 30 ms; zoom/paneo p95 7,0 ms; abrir 1,9 s.

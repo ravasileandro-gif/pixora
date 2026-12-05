@@ -15,3 +15,10 @@ botón que no funcione.
 | Transformar capas de texto, grupos y ajustes | No disponible | Las capas de texto se transforman después de rasterizar; grupos: transformar capa por capa. |
 | Histograma en Niveles | No hay | El panel de niveles funciona con valores; falta dibujar el histograma. |
 | Desenfoque de movimiento muy largo en documentos grandes | Lento (O(n·distancia)) | En 4000² con 400 px puede tardar varios segundos en el worker (no traba la interfaz). |
+| Pincel corrector | Parcial | Ajusta el tono con el promedio bajo cada golpe (no resuelve la ecuación de Poisson como el parche). Bien en zonas parejas; en zonas con degradé fuerte puede dejar escalones. |
+| Pluma: editar vértices ya puestos | No hay herramienta de selección directa | Se puede deshacer el último vértice (Retroceso) o borrar el trazado. El trazado de trabajo no se guarda en el proyecto. |
+| Estilos de capa en grupos, ajustes y capas recortadas | No disponible | Solo en capas de píxeles, texto y forma no recortadas. |
+| Modos de fusión dentro de los estilos | Siempre normal | Sombra en multiplicar y resplandor en trama dan casi lo mismo con negro y colores claros. |
+| Estilos mientras se pinta | Llegan un instante después | Se recalculan en el worker al soltar (debounce de 120 ms); en capas enormes puede tardar 1–2 s. |
+| PSD de Photoshop real | Probado solo con PSD generados por ag-psd | No hay Photoshop en el equipo de desarrollo. La lectura es la de ag-psd, que es la referencia de la comunidad. |
+| Abrir PSD enormes | Bloquea la interfaz mientras decodifica | ag-psd corre en el hilo principal. Plan: moverlo al worker. |

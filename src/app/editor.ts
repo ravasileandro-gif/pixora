@@ -2,19 +2,22 @@
 // useSyncExternalStore (subscribe + version) y llama a estos métodos.
 
 import { ADJUSTMENT_LABELS, defaultAdjustment, type Adjustment, type AdjustmentType } from '../core/adjust'
-import { addLayer, commitPixels, deleteLayer, duplicateLayer, groupLayer, maskFromSelection, rasterizeTextLayer, moveLayer, moveLayerTo, replaceSurfaces, revertPixels, setActiveLayer, setAdjustment, setLayerMask, setLayerProps, setSelection, ungroup } from '../core/commands'
-import { PigmentoDocument, newAdjustmentLayer, newGroup, newRasterLayer, type DocChange, type EditTarget } from '../core/document'
+import { addLayer, commitPixels, deleteLayer, duplicateLayer, groupLayer, maskFromSelection, rasterizeLayer, setEffects, setShape, moveLayer, moveLayerTo, replaceSurfaces, revertPixels, setActiveLayer, setAdjustment, setLayerMask, setLayerProps, setSelection, ungroup } from '../core/commands'
+import { PigmentoDocument, newAdjustmentLayer, newGroup, newRasterLayer, type DocChange, type EditTarget, type EffectSpec, type ShapeSpec } from '../core/document'
 import { fillMasked, type RGB } from '../core/paint'
 import { contentBounds, fullMask, invertSelection, isEmptyMask, maskFromBuffer } from '../core/selection'
 import { TileRecorder, TiledSurface, intersect } from '../core/surface'
 import { FILTERS, type FilterName } from '../filters'
 import { FilterWorker } from './filter-worker'
+import { FxCache } from './fx'
 import { Autosave, autosaveSupported } from '../io/autosave'
 import { decodeImage, docFromImage, encodeImage, type ExportType } from '../io/image'
 import { loadProject, saveProject } from '../io/project'
+import type { PsdReport } from '../io/psd'
 import { Renderer } from '../render/renderer'
 import { Viewport } from '../render/viewport'
 import { TOOLS } from '../tools'
+import { rasterizeShape } from '../tools/pen'
 import { beginTransform } from '../tools/transform'
 import type { OptionValue, Tool, ToolContext, ToolPointer } from '../tools/types'
 
@@ -33,6 +36,8 @@ export class Editor {
   /** Sube con cada cambio que la UI tiene que ver. */
   version = 0
   dirtySinceSave = false
+  /** Informe de compatibilidad del último PSD abierto o exportado (la UI lo muestra). */
+  psdReport: (PsdReport & { title: string }) | null = null
   readonly autosave = new Autosave()
   private listeners = new Set<() => void>()
   private overlay: HTMLCanvasElement | null = null
@@ -77,6 +82,7 @@ export class Editor {
     if (c.size && this.renderer) { this.renderer.view.fit(this.doc.width, this.doc.height) }
     if (c.structure || c.history || c.selection || c.size) this.bump()
     if (c.tiles || c.structure || c.selection || c.size || c.history) this.scheduleAutosave()
+    if (c.tiles || c.structure || c.all || c.history) this.fx.refresh(this.doc)
   }
 
   setDocument(doc: PigmentoDocument, name: string) {
@@ -100,7 +106,12 @@ export class Editor {
   /** Abre una imagen o un proyecto .pigmento como documento nuevo. */
   async open(file: File) {
     try {
-      if (file.name.toLowerCase().endsWith('.pigmento')) {
+      if (file.name.toLowerCase().endsWith('.psd')) {
+        const { importPsd } = await import('../io/psd') // ag-psd se carga solo cuando hace falta
+        const { doc, report } = importPsd(await file.arrayBuffer())
+        this.setDocument(doc, file.name.replace(/.psd$/i, ''))
+        this.psdReport = { ...report, title: 'Abrir PSD: ' + file.name }
+      } else if (file.name.toLowerCase().endsWith('.pigmento')) {
         this.setDocument(await loadProject(await file.arrayBuffer()), file.name.replace(/\.pigmento$/i, ''))
       } else {
         const img = await decodeImage(file)
@@ -125,6 +136,18 @@ export class Editor {
     const blob = await saveProject(this.doc)
     this.dirtySinceSave = false
     return blob
+  }
+
+  clearPsdReport() { this.psdReport = null; this.bump() }
+
+  /** Exporta a PSD y deja el informe de lo que no se conservó igual. */
+  async exportPsdBlob() {
+    const { exportPsd } = await import('../io/psd')
+    const composite = this.renderer!.compositor.readRegion(this.doc.bounds)
+    const { data, report } = exportPsd(this.doc, composite)
+    this.psdReport = { ...report, title: 'Exportar PSD' }
+    this.bump()
+    return new Blob([data], { type: 'image/vnd.adobe.photoshop' })
   }
 
   async exportBlob(type: ExportType, quality: number) {
@@ -194,7 +217,10 @@ export class Editor {
   ungroupActive() { const l = this.doc.activeLayer; if (l?.kind === 'group') ungroup(this.doc, l.id) }
   setLayer(id: string, props: Parameters<typeof setLayerProps>[2], label?: string) { setLayerProps(this.doc, id, props, label) }
   selectLayer(id: string, target: EditTarget = 'pixels') { setActiveLayer(this.doc, id, target) }
-  rasterizeText() { const l = this.doc.activeLayer; if (l) rasterizeTextLayer(this.doc, l.id) }
+  rasterize() { const l = this.doc.activeLayer; if (l) rasterizeLayer(this.doc, l.id) }
+  setEffects(id: string, fx: EffectSpec | undefined) { setEffects(this.doc, id, fx) }
+  /** Cambia color o grosor de una capa de forma (vuelve a rasterizar). */
+  setShapeStyle(id: string, spec: ShapeSpec) { setShape(this.doc, id, spec, rasterizeShape(spec), 'Estilo de forma') }
   toggleClip() {
     const l = this.doc.activeLayer
     if (l) this.setLayer(l.id, { clipped: !l.clipped }, l.clipped ? 'Soltar máscara de recorte' : 'Crear máscara de recorte')
@@ -265,6 +291,7 @@ export class Editor {
 
   // ---------- filtros con vista previa ----------
   readonly filters = new FilterWorker()
+  readonly fx = new FxCache(this.filters, (doc, keys) => { if (doc === this.doc) doc.emit({ tiles: keys }) })
   private filterSession: { name: FilterName; rec: TileRecorder; run: number } | null = null
 
   canFilter() { const t = this.doc.editSurface(); return !!t && !t.layer.locked }
@@ -347,6 +374,10 @@ export class Editor {
       status: m => this.status(m),
       host: this.host,
       worker: this.filters,
+      brushOptions: () => {
+        const b = this.options.brush!
+        return { size: Number(b.size), hardness: Number(b.hardness) / 100, opacity: Number(b.opacity) / 100, spacing: 0.15, pressureSize: false, pressureOpacity: false, erase: false, aliased: false, color: this.fg }
+      },
       dpr: this.renderer && this.overlay ? this.renderer.view.width / Math.max(1, this.overlay.getBoundingClientRect().width) : 1,
     }
   }
@@ -364,6 +395,7 @@ export class Editor {
     host.append(gl, ov)
     this.overlay = ov
     this.renderer = new Renderer(gl, this.doc)
+    this.renderer.fx = this.fx.get
     this.renderer.onFrame = () => this.requestOverlay()
     const ro = new ResizeObserver(() => {
       const r = host.getBoundingClientRect()

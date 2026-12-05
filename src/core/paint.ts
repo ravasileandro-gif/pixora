@@ -20,7 +20,7 @@ export interface BrushOptions {
  * TileRecorder, que además arma el diff para deshacer.
  */
 export class Stroke {
-  readonly rec = new TileRecorder()
+  readonly rec: TileRecorder
   private readonly cover = new Map<number, Float32Array>()
   private readonly surface: TiledSurface
   private readonly opts: BrushOptions
@@ -29,7 +29,9 @@ export class Stroke {
   private last: { x: number; y: number; p: number } | null = null
   private carry = 0
 
-  constructor(surface: TiledSurface, opts: BrushOptions, selection: TiledSurface | null, clip: Rect) {
+  /** `rec` permite juntar varios trazos en un solo paso de historial. */
+  constructor(surface: TiledSurface, opts: BrushOptions, selection: TiledSurface | null, clip: Rect, rec = new TileRecorder()) {
+    this.rec = rec
     this.surface = surface
     this.opts = opts
     this.selection = selection

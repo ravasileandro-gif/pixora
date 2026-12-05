@@ -7,7 +7,8 @@ import { MENUS, type DialogReq, type UiApi } from './actions'
 import { PropertiesPanel } from './Properties'
 import { HistoryPanel, LayersPanel, OptionsBar, StatusBar, Toolbar } from './Panels'
 import { installShortcuts } from './shortcuts'
-import { EditorContext, downloadBlob, useEditor } from './store'
+import { EditorContext, downloadBlob, fromHex, toHex, useEditor } from './store'
+import type { EffectSpec } from '../core/document'
 
 type DialogName = DialogReq | 'recover' | null
 
@@ -37,6 +38,7 @@ function Shell() {
       downloadBlob(blob, ed.fileName + '.pigmento')
       ed.status('Proyecto guardado.')
     },
+    exportPsd: async () => { downloadBlob(await ed.exportPsdBlob(), ed.fileName + '.psd'); ed.status('PSD exportado.') },
   }), [ed])
 
   useEffect(() => ed.mount(host.current!), [ed])
@@ -68,11 +70,13 @@ function Shell() {
         </aside>
       </div>
       <StatusBar />
-      <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pigmento" data-testid="abrir" onChange={onFile('open')} />
+      <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pigmento,.psd" data-testid="abrir" onChange={onFile('open')} />
       <input ref={layerInput} type="file" hidden accept="image/png,image/jpeg,image/webp" data-testid="importar-capa" onChange={onFile('layer')} />
       {dialog === 'new' && <NewDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
       {dialog === 'recover' && recoverDate && <RecoverDialog date={recoverDate} onClose={() => setDialog(null)} />}
+      {dialog === 'style' && <StyleDialog onClose={() => setDialog(null)} />}
+      {ed.psdReport && <PsdReportDialog />}
       {typeof dialog === 'object' && dialog && 'filter' in dialog && <FilterDialog name={dialog.filter} onClose={() => setDialog(null)} />}
       {typeof dialog === 'object' && dialog && 'modify' in dialog && <ModifyDialog kind={dialog.modify} onClose={() => setDialog(null)} />}
     </div>
@@ -264,6 +268,100 @@ function ModifyDialog({ kind, onClose }: { kind: 'expand' | 'contract' | 'feathe
         <label>{kind === 'feather' ? 'Radio de calado (px)' : 'Cantidad (px)'}<input type="number" min={1} max={500} value={r} onChange={e => setR(Math.max(1, Math.min(500, Number(e.target.value))))} className={field} /></label>
         <div className="flex justify-end gap-2"><button type="button" onClick={onClose} className={secondary}>Cancelar</button><button type="submit" className={primary}>Aceptar</button></div>
       </form>
+    </Dialog>
+  )
+}
+
+const DEFAULT_FX: Required<EffectSpec> = {
+  dropShadow: { enabled: false, color: [0, 0, 0], opacity: 0.75, angle: 120, distance: 10, size: 10, spread: 0 },
+  outerGlow: { enabled: false, color: [255, 240, 170], opacity: 0.75, size: 12, spread: 0 },
+  stroke: { enabled: false, color: [0, 0, 0], opacity: 1, size: 3, position: 'outside' },
+}
+
+function StyleDialog({ onClose }: { onClose: () => void }) {
+  const ed = useEditor()
+  const layer = ed.doc.activeLayer
+  const [startIndex] = useState(() => ed.doc.history.index)
+  if (!layer || layer.kind !== 'raster') return (
+    <Dialog title="Estilo de capa" onClose={onClose}><p className="mb-3">Los estilos se aplican a capas de píxeles, texto o forma.</p><div className="flex justify-end"><button type="button" onClick={onClose} className={primary}>Aceptar</button></div></Dialog>
+  )
+  const fx: Required<EffectSpec> = { ...DEFAULT_FX, ...structuredClone(layer.effects ?? {}) } as Required<EffectSpec>
+  const set = <K extends keyof EffectSpec>(k: K, v: Partial<Required<EffectSpec>[K]>) => ed.setEffects(layer.id, { ...fx, [k]: { ...fx[k], ...v } })
+  const cancel = () => { if (ed.doc.history.index > startIndex) ed.undo(); onClose() }
+  const num = (label: string, value: number, min: number, max: number, on: (v: number) => void, unit = '') => (
+    <label className="grid grid-cols-[7rem_1fr_3rem] items-center gap-2">
+      <span className="text-neutral-400">{label}</span>
+      <input type="range" aria-label={label} min={min} max={max} value={value} onChange={e => on(Number(e.target.value))} className="accent-[#e0533d]" />
+      <span className="text-right">{value}{unit}</span>
+    </label>
+  )
+  const color = (label: string, c: [number, number, number], on: (c: [number, number, number]) => void) => (
+    <label className="flex items-center gap-2"><span className="w-28 text-neutral-400">{label}</span><input type="color" aria-label={label} value={toHex(c)} onChange={e => on(fromHex(e.target.value))} /></label>
+  )
+  const head = (k: keyof EffectSpec, label: string) => (
+    <label className="flex items-center gap-2 font-medium text-white">
+      <input type="checkbox" aria-label={label} checked={fx[k].enabled} onChange={e => set(k, { enabled: e.target.checked })} className="accent-[#e0533d]" />{label}
+    </label>
+  )
+  return (
+    <Dialog title="Estilo de capa" onClose={cancel}>
+      <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto pr-1">
+        <section className="flex flex-col gap-1.5">
+          {head('dropShadow', 'Sombra paralela')}
+          {fx.dropShadow.enabled && (<>
+            {color('Color de sombra', fx.dropShadow.color, c => set('dropShadow', { color: c }))}
+            {num('Opacidad sombra', Math.round(fx.dropShadow.opacity * 100), 0, 100, v => set('dropShadow', { opacity: v / 100 }), ' %')}
+            {num('Ángulo', fx.dropShadow.angle, -180, 180, v => set('dropShadow', { angle: v }), '°')}
+            {num('Distancia', fx.dropShadow.distance, 0, 200, v => set('dropShadow', { distance: v }), ' px')}
+            {num('Tamaño sombra', fx.dropShadow.size, 0, 100, v => set('dropShadow', { size: v }), ' px')}
+            {num('Extensión sombra', fx.dropShadow.spread, 0, 100, v => set('dropShadow', { spread: v }), ' %')}
+          </>)}
+        </section>
+        <section className="flex flex-col gap-1.5">
+          {head('outerGlow', 'Resplandor exterior')}
+          {fx.outerGlow.enabled && (<>
+            {color('Color de resplandor', fx.outerGlow.color, c => set('outerGlow', { color: c }))}
+            {num('Opacidad resplandor', Math.round(fx.outerGlow.opacity * 100), 0, 100, v => set('outerGlow', { opacity: v / 100 }), ' %')}
+            {num('Tamaño resplandor', fx.outerGlow.size, 0, 100, v => set('outerGlow', { size: v }), ' px')}
+            {num('Extensión resplandor', fx.outerGlow.spread, 0, 100, v => set('outerGlow', { spread: v }), ' %')}
+          </>)}
+        </section>
+        <section className="flex flex-col gap-1.5">
+          {head('stroke', 'Trazo')}
+          {fx.stroke.enabled && (<>
+            {color('Color de trazo', fx.stroke.color, c => set('stroke', { color: c }))}
+            {num('Tamaño trazo', fx.stroke.size, 1, 100, v => set('stroke', { size: v }), ' px')}
+            {num('Opacidad trazo', Math.round(fx.stroke.opacity * 100), 0, 100, v => set('stroke', { opacity: v / 100 }), ' %')}
+            <label className="flex items-center gap-2"><span className="w-28 text-neutral-400">Posición</span>
+              <select aria-label="Posición del trazo" value={fx.stroke.position} onChange={e => set('stroke', { position: e.target.value as 'outside' })} className="rounded bg-black/30 px-1">
+                <option value="outside">Fuera</option><option value="inside">Dentro</option><option value="center">Centro</option>
+              </select>
+            </label>
+          </>)}
+        </section>
+      </div>
+      <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={cancel} className={secondary}>Cancelar</button><button type="button" onClick={onClose} className={primary}>Aceptar</button></div>
+    </Dialog>
+  )
+}
+
+function PsdReportDialog() {
+  const ed = useEditor()
+  const r = ed.psdReport!
+  const close = () => ed.clearPsdReport()
+  const list = (title: string, items: string[], cls: string) => items.length ? (
+    <section><h3 className={'mb-1 font-medium ' + cls}>{title} ({items.length})</h3><ul className="ml-4 list-disc space-y-0.5">{items.map((t, i) => <li key={i}>{t}</li>)}</ul></section>
+  ) : null
+  const clean = !r.lost.length && !r.rasterized.length
+  return (
+    <Dialog title={r.title} onClose={close}>
+      <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto" role="region" aria-label="Informe de compatibilidad">
+        {clean && <p>Se conservó todo sin cambios.</p>}
+        {list('No se conservó', r.lost, 'text-[#ff8a75]')}
+        {list('Quedó como imagen (no editable)', r.rasterized, 'text-[#ffd27a]')}
+        <p className="text-neutral-400">Detalle completo en COMPATIBILIDAD_PSD.md.</p>
+      </div>
+      <div className="mt-3 flex justify-end"><button type="button" onClick={close} className={primary}>Entendido</button></div>
     </Dialog>
   )
 }

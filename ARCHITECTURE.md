@@ -212,3 +212,17 @@ se ataca con el compuesto progresivo. Estos números se vuelven a medir con el m
 - **Transformación libre** (`core/transform.ts`, `tools/transform.ts`): homografía rectángulo→cuadrilátero
   (Heckbert); remuestreo bilineal premultiplicado en el worker; vista previa con malla de 8×8×2 triángulos afines
   en el overlay 2D.
+
+## Ajustes al implementar (Fase 3)
+
+- **Retoque** (`core/retouch.ts`): golpes acumulativos (a diferencia del pincel, repasar suma). Clonar y corregir
+  muestrean una copia del documento tomada al empezar el trazo (sin realimentación). El parche usa `healRegion`:
+  origen + diferencia (destino − origen) interpolada desde el borde con pull-push (aproximación O(n) de Laplace).
+- **Trazados** (`core/path.ts`): Bézier cúbicas con manejadores absolutos; aplanado adaptativo por planitud;
+  `polygonsMask` admite varios contornos (regla no nula). Las capas de forma y de texto son `RasterLayer` con
+  `shape`/`text`: los píxeles se rasterizan con canvas 2D (`Path2D`, `fillText`) y se guardan junto al vector.
+- **Estilos de capa** (`filters/effects.ts`, `app/fx.ts`): se calculan en el worker desde alfa × máscara; la caché
+  (WeakMap por capa) usa una firma de versiones de tiles + parámetros. El compositor compone, por tile,
+  «debajo + capa + encima» en un acumulador propio y lo funde con el modo y la opacidad de la capa.
+- **PSD** (`io/psd.ts`): ag-psd con `useImageData` (sin premultiplicar). Cada pérdida se acumula en un informe que la
+  UI muestra; detalle en `COMPATIBILIDAD_PSD.md`.

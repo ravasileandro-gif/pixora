@@ -9,7 +9,8 @@ const btn = 'grid place-items-center rounded text-neutral-300 hover:bg-white/10 
 export function Toolbar() {
   const ed = useEditor()
   return (
-    <nav aria-label="Herramientas" className="flex w-11 flex-col items-center gap-0.5 border-r border-black/40 bg-[#25272d] py-2">
+    <nav aria-label="Herramientas" className="flex w-[74px] flex-col items-center gap-0.5 overflow-y-auto border-r border-black/40 bg-[#25272d] py-2">
+      <div className="grid grid-cols-2 gap-0.5">
       {ed.tools.map(t => (
         <button key={t.id} type="button" title={t.shortcut ? `${t.label} (${t.shortcut.toUpperCase()})` : t.label} aria-label={t.label} aria-pressed={ed.toolId === t.id}
           onClick={() => ed.setTool(t.id)}
@@ -17,6 +18,7 @@ export function Toolbar() {
           <Icon name={t.icon} />
         </button>
       ))}
+      </div>
       <div className="mt-3 flex flex-col items-center gap-1">
         <ColorSwatches />
       </div>

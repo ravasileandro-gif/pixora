@@ -6,7 +6,8 @@
 
 import { ADJUSTMENT_LABELS, type Adjustment } from '../core/adjust'
 import { BLEND_MODES, type BlendMode } from '../core/blend'
-import { PigmentoDocument, type Layer, type TextSpec } from '../core/document'
+import { PigmentoDocument, type EffectSpec, type Layer, type ShapeSpec, type TextSpec } from '../core/document'
+import { isPathData } from '../core/path'
 import { TILE, TiledSurface, keyTx, keyTy, nextVersion } from '../core/surface'
 
 const MAGIC = 'PIGMENTO'
@@ -19,7 +20,7 @@ interface NodeHeader {
   kind: 'raster' | 'group' | 'adjustment'
   id: string; name: string; visible: boolean; opacity: number; blendMode: BlendMode; locked: boolean
   maskEnabled: boolean; clipped: boolean; mask: SurfaceHeader | null
-  tiles?: TileRef[]; text?: TextSpec
+  tiles?: TileRef[]; text?: TextSpec; shape?: ShapeSpec; effects?: EffectSpec
   children?: NodeHeader[]; passThrough?: boolean; expanded?: boolean
   adjustment?: Adjustment
 }
@@ -50,7 +51,7 @@ export async function buildHeader(doc: PigmentoDocument, tileRef: (s: TiledSurfa
       kind: l.kind, id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blendMode: l.blendMode, locked: l.locked,
       maskEnabled: l.maskEnabled, clipped: l.clipped, mask: l.mask ? { fill: l.mask.fill, tiles: await refs(l.mask) } : null,
     }
-    if (l.kind === 'raster') { n.tiles = await refs(l.pixels); if (l.text) n.text = l.text }
+    if (l.kind === 'raster') { n.tiles = await refs(l.pixels); if (l.text) n.text = l.text; if (l.shape) n.shape = l.shape; if (l.effects) n.effects = l.effects }
     if (l.kind === 'group') { n.children = await Promise.all(l.children.map(node)); n.passThrough = l.passThrough; n.expanded = l.expanded }
     if (l.kind === 'adjustment') n.adjustment = l.adjustment
     return n
@@ -119,6 +120,25 @@ function checkText(t: unknown) {
   if (!Array.isArray(o.color) || o.color.length !== 3 || !o.color.every(c => isNum(c, 0, 255))) fail('texto')
 }
 
+const isRgb = (c: unknown) => Array.isArray(c) && c.length === 3 && c.every(v => isNum(v, 0, 255))
+
+function checkShape(v: unknown) {
+  const o = v as Record<string, unknown>
+  if (!o || !isPathData(o.path) || (o.fill !== null && !isRgb(o.fill)) || (o.stroke !== null && !isRgb(o.stroke)) || !isNum(o.strokeWidth, 0, 1000)) fail('forma')
+}
+
+function checkEffects(v: unknown) {
+  const o = v as Record<string, Record<string, unknown> | undefined>
+  if (!o || typeof o !== 'object') fail('estilo de capa')
+  for (const [k, e0] of Object.entries(o)) {
+    const e = (e0 ?? {}) as Record<string, unknown>
+    if (!['dropShadow', 'outerGlow', 'stroke'].includes(k) || !e0 || typeof e.enabled !== 'boolean' || !isRgb(e.color) || !isNum(e.opacity, 0, 1) || !isNum(e.size, 0, 1000)) fail('estilo de capa')
+    if (k === 'dropShadow' && (!isNum(e.angle, -360, 360) || !isNum(e.distance, 0, 5000) || !isNum(e.spread, 0, 100))) fail('estilo de capa')
+    if (k === 'outerGlow' && !isNum(e.spread, 0, 100)) fail('estilo de capa')
+    if (k === 'stroke' && !['outside', 'inside', 'center'].includes(e.position as string)) fail('estilo de capa')
+  }
+}
+
 /** Valida el encabezado (forma, límites y tipos). Acepta v1 (capas planas) y v2. */
 export function validateHeader(h: unknown): ProjectHeader {
   if (!h || typeof h !== 'object') fail('encabezado')
@@ -144,7 +164,7 @@ export function validateHeader(h: unknown): ProjectHeader {
       if (!m || (m.fill !== 0 && m.fill !== 255)) fail('máscara')
       checkRefs(m.tiles)
     }
-    if (l.kind === 'raster') { checkRefs(l.tiles); if (l.text !== undefined) checkText(l.text) }
+    if (l.kind === 'raster') { checkRefs(l.tiles); if (l.text !== undefined) checkText(l.text); if (l.shape !== undefined) checkShape(l.shape); if (l.effects !== undefined) checkEffects(l.effects) }
     else if (l.kind === 'group') {
       if (!Array.isArray(l.children) || typeof l.passThrough !== 'boolean' || typeof l.expanded !== 'boolean') fail('grupo')
       for (const c of l.children as Record<string, unknown>[]) node(c, depth + 1)
@@ -179,7 +199,7 @@ export async function docFromHeader(h: ProjectHeader, readTile: (ref: TileRef) =
     }
     if (n.kind === 'group') return { ...common, kind: 'group', children: await Promise.all(n.children!.map(node)), passThrough: n.passThrough!, expanded: n.expanded! }
     if (n.kind === 'adjustment') return { ...common, kind: 'adjustment', adjustment: n.adjustment! }
-    return { ...common, kind: 'raster', pixels: await load(n.tiles!, 4), ...(n.text ? { text: n.text } : {}) }
+    return { ...common, kind: 'raster', pixels: await load(n.tiles!, 4), ...(n.text ? { text: n.text } : {}), ...(n.shape ? { shape: n.shape } : {}), ...(n.effects ? { effects: n.effects } : {}) }
   }
   doc.layers = await Promise.all(h.layers.map(node))
   doc.activeLayerId = h.activeLayerId

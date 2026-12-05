@@ -1,6 +1,7 @@
 import type { Adjustment } from './adjust'
 import type { BlendMode } from './blend'
 import { History } from './history'
+import type { PathData } from './path'
 import { TiledSurface } from './surface'
 
 export interface TextSpec {
@@ -13,6 +14,20 @@ export interface TextSpec {
   italic: boolean
   align: 'left' | 'center' | 'right'
   color: [number, number, number]
+}
+
+/** Capa de forma vectorial: el trazado y su estilo; los píxeles se rasterizan desde acá. */
+export interface ShapeSpec {
+  path: PathData
+  fill: [number, number, number] | null
+  stroke: [number, number, number] | null
+  strokeWidth: number
+}
+
+export interface EffectSpec {
+  dropShadow?: { enabled: boolean; color: [number, number, number]; opacity: number; angle: number; distance: number; size: number; spread: number }
+  outerGlow?: { enabled: boolean; color: [number, number, number]; opacity: number; size: number; spread: number }
+  stroke?: { enabled: boolean; color: [number, number, number]; opacity: number; size: number; position: 'outside' | 'inside' | 'center' }
 }
 
 interface LayerBase {
@@ -33,6 +48,10 @@ export interface RasterLayer extends LayerBase {
   pixels: TiledSurface
   /** Capa de texto: el texto que la genera (los píxeles se rasterizan desde acá). */
   text?: TextSpec
+  /** Capa de forma: el trazado que la genera. */
+  shape?: ShapeSpec
+  /** Estilos de capa (sombra, resplandor, trazo). */
+  effects?: EffectSpec
 }
 export interface GroupLayer extends LayerBase {
   kind: 'group'

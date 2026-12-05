@@ -1,5 +1,5 @@
 import type { Adjustment } from './adjust'
-import { layerChange, newGroup, type GroupLayer, type Layer, type PigmentoDocument, type TextSpec } from './document'
+import { layerChange, newGroup, type EffectSpec, type GroupLayer, type Layer, type PigmentoDocument, type ShapeSpec, type TextSpec } from './document'
 import { command, type Command } from './history'
 import { TILE, TiledSurface, type TileData, type TileRecorder } from './surface'
 
@@ -322,11 +322,53 @@ export function revertPixels(doc: PigmentoDocument, rec: TileRecorder) {
   doc.emit({ tiles, selection })
 }
 
-/** Convierte una capa de texto en una capa de píxeles común (deja de ser editable como texto). */
-export function rasterizeTextLayer(doc: PigmentoDocument, id: string) {
+
+/** Cambia la forma (y sus píxeles ya rasterizados) de una capa de forma. */
+export function setShape(doc: PigmentoDocument, id: string, spec: ShapeSpec, pixels: TiledSurface, label = 'Editar forma') {
   const layer = doc.layerById(id)
-  if (!layer || layer.kind !== 'raster' || !layer.text) return
-  const spec = layer.text
-  doc.history.run(command('Rasterizar texto', d => { delete layer.text; d.emit({ structure: true }) },
-    d => { layer.text = spec; d.emit({ structure: true }) }))
+  if (!layer || layer.kind !== 'raster') return
+  const before = { spec: layer.shape, pixels: layer.pixels }
+  const set = (d: PigmentoDocument, s: ShapeSpec | undefined, p: TiledSurface) => {
+    const old = layer.pixels
+    layer.shape = s; layer.pixels = p
+    d.emit({ tiles: new Set([...old.tiles.keys(), ...p.tiles.keys()]), structure: true })
+  }
+  // Cambios seguidos de estilo (color, grosor) se funden en un paso
+  const h = doc.history, top = h.stack[h.index - 1] as (Command & { merge?: string }) | undefined
+  if (top?.merge === 'shape:' + id && !h.canRedo && label === 'Estilo de forma') {
+    const prevApply = top.apply
+    top.apply = d => { prevApply(d); set(d, spec, pixels) }
+    set(doc, spec, pixels)
+    return
+  }
+  const cmd: Command & { merge?: string } = command(label, d => set(d, spec, pixels), d => set(d, before.spec, before.pixels), pixels.bytes)
+  if (label === 'Estilo de forma') cmd.merge = 'shape:' + id
+  h.run(cmd)
+}
+
+/** Convierte una capa de texto o de forma en una capa de píxeles común. */
+export function rasterizeLayer(doc: PigmentoDocument, id: string) {
+  const layer = doc.layerById(id)
+  if (!layer || layer.kind !== 'raster' || (!layer.text && !layer.shape)) return
+  const { text, shape } = layer
+  doc.history.run(command(text ? 'Rasterizar texto' : 'Rasterizar forma', d => { delete layer.text; delete layer.shape; d.emit({ structure: true }) },
+    d => { if (text) layer.text = text; if (shape) layer.shape = shape; d.emit({ structure: true }) }))
+}
+
+/** Estilos de capa (los cambios seguidos se funden en un paso). */
+export function setEffects(doc: PigmentoDocument, id: string, effects: EffectSpec | undefined) {
+  const layer = doc.layerById(id)
+  if (!layer || layer.kind !== 'raster') return
+  const before = layer.effects
+  const set = (d: PigmentoDocument, e: EffectSpec | undefined) => { layer.effects = e; d.emit({ all: true, structure: true }) }
+  const h = doc.history, top = h.stack[h.index - 1] as (Command & { merge?: string }) | undefined
+  if (top?.merge === 'fx:' + id && !h.canRedo) {
+    const prevApply = top.apply
+    top.apply = d => { prevApply(d); set(d, effects) }
+    set(doc, effects)
+    return
+  }
+  const cmd: Command & { merge?: string } = command('Estilo de capa', d => set(d, effects), d => set(d, before))
+  cmd.merge = 'fx:' + id
+  h.run(cmd)
 }

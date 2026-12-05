@@ -2,12 +2,13 @@ import type { Editor } from '../app/editor'
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '../core/adjust'
 import { FILTERS, type FilterName } from '../filters'
 
-export type DialogReq = 'new' | 'export' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
+export type DialogReq = 'new' | 'export' | 'style' | 'psd-report' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
 
 export interface UiApi {
   openDialog(d: DialogReq): void
   pickFile(kind: 'open' | 'layer'): void
   saveProject(): void
+  exportPsd(): void
 }
 
 export interface Action {
@@ -30,6 +31,7 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       '-',
       a('save', 'Guardar proyecto (.pigmento)', ['Ctrl+S'], (_e, ui) => ui.saveProject()),
       a('export', 'Exportar imagen…', ['Ctrl+Shift+E'], (_e, ui) => ui.openDialog('export')),
+      a('export-psd', 'Exportar PSD', undefined, (_e, ui) => ui.exportPsd()),
     ],
   },
   {
@@ -52,7 +54,8 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('group-new', 'Nuevo grupo', undefined, e => e.newGroup()),
       a('group', 'Agrupar capa', ['Ctrl+G'], e => e.groupActive(), e => !!e.doc.activeLayer),
       a('ungroup', 'Desagrupar', ['Ctrl+Shift+G'], e => e.ungroupActive(), e => e.doc.activeLayer?.kind === 'group'),
-      a('rasterize', 'Rasterizar texto', undefined, e => e.rasterizeText(), e => e.doc.activeLayer?.kind === 'raster' && !!e.doc.activeLayer.text),
+      a('rasterize', 'Rasterizar (texto o forma)', undefined, e => e.rasterize(), e => e.doc.activeLayer?.kind === 'raster' && !!(e.doc.activeLayer.text || e.doc.activeLayer.shape)),
+      a('style', 'Estilo de capa…', undefined, (_e, ui) => ui.openDialog('style'), e => e.doc.activeLayer?.kind === 'raster'),
       a('clip', 'Crear/soltar máscara de recorte', ['Ctrl+Alt+G'], e => e.toggleClip(), e => !!e.doc.activeLayer),
       '-',
       a('mask-reveal', 'Máscara: mostrar todo', undefined, e => e.addMask('reveal'), e => !!e.doc.activeLayer && !e.doc.activeLayer.mask),

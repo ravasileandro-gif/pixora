@@ -3,7 +3,7 @@ import type { FilterRequest } from '../filters/worker'
 
 import type { Rect } from '../core/transform'
 
-export type WorkerResult = Img & { rect?: Rect }
+export type WorkerResult = Img & { rect?: Rect; img2?: Img }
 type Pending = { resolve: (i: WorkerResult) => void; reject: (e: Error) => void }
 type Payload = FilterRequest extends infer R ? R extends unknown ? Omit<R, 'id'> : never : never
 
@@ -16,11 +16,11 @@ export class FilterWorker {
   private get w() {
     if (!this.worker) {
       this.worker = new Worker(new URL('../filters/worker.ts', import.meta.url), { type: 'module' })
-      this.worker.onmessage = (e: MessageEvent<{ id: number; img?: Img; rect?: Rect; error?: string }>) => {
+      this.worker.onmessage = (e: MessageEvent<{ id: number; img?: Img; img2?: Img; rect?: Rect; error?: string }>) => {
         const p = this.pending.get(e.data.id)
         if (!p) return
         this.pending.delete(e.data.id)
-        if (e.data.img) p.resolve({ ...e.data.img, rect: e.data.rect })
+        if (e.data.img) p.resolve({ ...e.data.img, rect: e.data.rect, img2: e.data.img2 })
         else p.reject(new Error(e.data.error ?? 'Error en el filtro'))
       }
     }

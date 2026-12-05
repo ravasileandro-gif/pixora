@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { ADJUSTMENT_LABELS, curveLUT, type Adjustment, type CurvePoint, type LevelsChannel } from '../core/adjust'
-import type { AdjustmentLayer } from '../core/document'
+import type { AdjustmentLayer, RasterLayer, ShapeSpec } from '../core/document'
 import { Panel } from './Panels'
-import { useEditor } from './store'
+import { fromHex, toHex, useEditor } from './store'
 
 function Slider({ label, value, min, max, step = 1, onChange }: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void }) {
   return (
@@ -108,9 +108,25 @@ function AdjustmentControls({ layer }: { layer: AdjustmentLayer }) {
   }
 }
 
+function ShapeControls({ layer }: { layer: RasterLayer & { shape: ShapeSpec } }) {
+  const ed = useEditor()
+  const s = layer.shape
+  const set = (p: Partial<ShapeSpec>) => ed.setShapeStyle(layer.id, { ...s, ...p })
+  return (<>
+    <label className="flex items-center gap-2"><input type="checkbox" aria-label="Relleno" checked={!!s.fill} onChange={e => set({ fill: e.target.checked ? ed.fg : null })} className="accent-[#e0533d]" />Relleno
+      {s.fill && <input type="color" aria-label="Color de relleno" value={toHex(s.fill)} onChange={e => set({ fill: fromHex(e.target.value) })} />}</label>
+    <label className="flex items-center gap-2"><input type="checkbox" aria-label="Trazo de forma" checked={!!s.stroke} onChange={e => set({ stroke: e.target.checked ? ed.bg : null, strokeWidth: s.strokeWidth || 4 })} className="accent-[#e0533d]" />Trazo
+      {s.stroke && <input type="color" aria-label="Color de trazo de forma" value={toHex(s.stroke)} onChange={e => set({ stroke: fromHex(e.target.value) })} />}</label>
+    {s.stroke && <Slider label="Grosor de trazo" value={s.strokeWidth} min={0} max={100} onChange={v => set({ strokeWidth: v })} />}
+  </>)
+}
+
 export function PropertiesPanel() {
   const ed = useEditor()
   const l = ed.doc.activeLayer
+  if (l?.kind === 'raster' && l.shape) return (
+    <Panel title="Propiedades · Forma"><div className="flex flex-col gap-2 px-3 py-2" key={l.id}><ShapeControls layer={l as RasterLayer & { shape: ShapeSpec }} /></div></Panel>
+  )
   if (!l || l.kind !== 'adjustment') return null
   return (
     <Panel title={'Propiedades · ' + ADJUSTMENT_LABELS[l.adjustment.type]}>

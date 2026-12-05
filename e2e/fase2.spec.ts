@@ -308,7 +308,7 @@ test('rasterizar texto: después se puede pintar encima; deshacer vuelve a texto
   await drag(page, [[20, 200], [300, 200]])
   await expect(page.getByRole('contentinfo')).toContainText('capa de texto')
   expect(await historyLabels(page)).toEqual(['Texto'])
-  await menu(page, 'Capa', 'Rasterizar texto')
+  await menu(page, 'Capa', 'Rasterizar (texto o forma)')
   await drag(page, [[20, 200], [300, 200]])
   expect(await historyLabels(page)).toEqual(['Texto', 'Rasterizar texto', 'Pincel'])
   await undo(page)
