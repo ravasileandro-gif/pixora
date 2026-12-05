@@ -20,6 +20,8 @@ export class Renderer {
   private ants!: Program
   private quad!: WebGLVertexArrayObject | null
   private selTex: WebGLTexture | null = null
+  private proofTex: WebGLTexture | null = null
+  private proofData: Uint8Array | null = null
   private selDirty = true
   private samplers!: { nearest: WebGLSampler; linear: WebGLSampler }
   private raf = 0
@@ -62,6 +64,8 @@ export class Renderer {
     this.samplers = { nearest: mk(gl.NEAREST, gl.NEAREST), linear: mk(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR) }
     this.selTex = null
     this.selDirty = true
+    this.proofTex = null
+    if (this.proofData) this.setProof(this.proofData) // tras perder el contexto
   }
 
   setDocument(doc: PigmentoDocument) {
@@ -133,6 +137,9 @@ export class Renderer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     const p = this.tile.use()
     gl.uniform1i(p.u('uTex'), 0)
+    gl.uniform1i(p.u('uLut'), 1)
+    gl.uniform1i(p.u('uProof'), this.proofTex ? 1 : 0)
+    if (this.proofTex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, this.proofTex) }
     gl.activeTexture(gl.TEXTURE0)
     gl.bindSampler(0, v.zoom >= 1 ? this.samplers.nearest : this.samplers.linear)
     for (const key of visible) {
@@ -170,6 +177,23 @@ export class Renderer {
     else if (doc.selection && !this.antsTimer) { // animar hormigas a ~8 fps, un solo temporizador
       this.antsTimer = window.setTimeout(() => { this.antsTimer = 0; this.request() }, 120)
     }
+  }
+
+  /** Prueba de color: LUT 3D (33³ RGB) o null para apagarla. */
+  setProof(lut: Uint8Array | null) {
+    const gl = this.gl
+    this.proofData = lut
+    if (this.proofTex) { gl.deleteTexture(this.proofTex); this.proofTex = null }
+    if (lut) {
+      const t = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_3D, t)
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, 33, 33, 33, 0, gl.RGB, gl.UNSIGNED_BYTE, lut)
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.LINEAR)
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, gl.CLAMP_TO_EDGE)
+      this.proofTex = t
+    }
+    this.request()
   }
 
   private uploadSelection() {

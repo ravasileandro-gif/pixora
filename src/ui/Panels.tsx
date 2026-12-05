@@ -261,6 +261,7 @@ export function StatusBar() {
       <span>{ed.doc.width} × {ed.doc.height} px</span>
       {v && <span>{Math.round(v.zoom * 1000) / 10} %</span>}
       <span title="Píxeles en memoria (capas + selección) / historial">Memoria: {mb(ed.doc.pixelBytes)} · historial {mb(ed.doc.history.bytes)}</span>
+      {ed.proofing && ed.cmykProfile && <span className="rounded bg-[#20c4e8]/20 px-1.5 text-[#9fe6f5]" title="Prueba de color CMYK">CMYK: {ed.cmykProfile.name}</span>}
       <span className="ml-auto truncate text-neutral-300">{ed.message}</span>
       {ed.autosave.lastSaved && <span>Autoguardado {ed.autosave.lastSaved.toLocaleTimeString()}</span>}
     </footer>

@@ -12,10 +12,13 @@ import { FILTERS, type FilterName } from '../filters'
 import { FilterWorker } from './filter-worker'
 import { FxCache } from './fx'
 import { loadMacros, saveMacros, validateMacros, type Macro, type Step } from './macros'
+import { checkPlugin, makeApi, type LoadedPlugin, type PluginFilter } from './plugins'
 import { Autosave, autosaveSupported } from '../io/autosave'
 import { decodeImage, docFromImage, encodeImage, type ExportType } from '../io/image'
 import { loadProject, saveProject } from '../io/project'
 import type { PsdReport } from '../io/psd'
+import type { CmykProfile } from '../io/cmyk'
+import { RAW_EXT, type RawSettings } from '../io/raw'
 import { Renderer } from '../render/renderer'
 import { Viewport } from '../render/viewport'
 import { TOOLS } from '../tools'
@@ -41,6 +44,8 @@ export class Editor {
   /** Sube con cada cambio que la UI tiene que ver. */
   version = 0
   dirtySinceSave = false
+  /** RAW elegido que espera revelado (la UI muestra el diálogo). */
+  rawPending: { name: string; bytes: Uint8Array } | null = null
   /** Informe de compatibilidad del último PSD abierto o exportado (la UI lo muestra). */
   psdReport: (PsdReport & { title: string }) | null = null
   readonly autosave = new Autosave()
@@ -111,7 +116,11 @@ export class Editor {
   /** Abre una imagen o un proyecto .pigmento como documento nuevo. */
   async open(file: File) {
     try {
-      if (file.name.toLowerCase().endsWith('.psd')) {
+      if (RAW_EXT.test(file.name)) { // se revela en el diálogo de RAW
+        this.rawPending = { name: file.name.replace(/.[^.]+$/, ''), bytes: new Uint8Array(await file.arrayBuffer()) }
+        this.bump()
+        return
+      } else if (file.name.toLowerCase().endsWith('.psd')) {
         const { importPsd } = await import('../io/psd') // ag-psd se carga solo cuando hace falta
         const { doc, report } = importPsd(await file.arrayBuffer())
         this.setDocument(doc, file.name.replace(/.psd$/i, ''))
@@ -142,6 +151,18 @@ export class Editor {
     this.dirtySinceSave = false
     return blob
   }
+
+  /** Revela el RAW pendiente y lo abre como documento. */
+  async developPending(settings: RawSettings) {
+    const p = this.rawPending
+    if (!p) return
+    const { developRaw } = await import('../io/raw')
+    const img = await developRaw(p.bytes, settings)
+    this.rawPending = null
+    this.setDocument(docFromImage(img, p.name), p.name)
+    this.status(`RAW revelado${img.camera ? ' (' + img.camera + ')' : ''}: ${img.width} × ${img.height} px`)
+  }
+  cancelRaw() { this.rawPending = null; this.bump() }
 
   clearPsdReport() { this.psdReport = null; this.bump() }
 
@@ -378,6 +399,128 @@ export class Editor {
   zoomFit() { this.renderer?.view.fit(this.doc.width, this.doc.height); this.viewChanged() }
   zoomActual() { this.renderer?.view.center(this.doc.width, this.doc.height, 1); this.viewChanged() }
   private viewChanged() { this.renderer?.request(); this.requestOverlay(); this.bump() }
+
+  // ---------- CMYK ----------
+  cmykProfile: CmykProfile | null = null
+  proofing = false
+
+  /** Carga un perfil ICC CMYK (lo recuerda para la próxima vez). */
+  async setCmykProfile(bytes: Uint8Array) {
+    const { readCmykProfile } = await import('../io/cmyk')
+    this.cmykProfile = await readCmykProfile(bytes)
+    try { localStorage.setItem('pigmento:perfil-cmyk', btoa(String.fromCharCode(...bytes))) } catch { /* perfil demasiado grande para recordarlo: se usa en esta sesión */ }
+    if (this.proofing) await this.setProofing(true)
+    this.status(`Perfil CMYK: ${this.cmykProfile.name}`)
+  }
+
+  /** Recupera el perfil guardado (si hay). */
+  async restoreCmykProfile() {
+    const b64 = localStorage.getItem('pigmento:perfil-cmyk')
+    if (!b64 || this.cmykProfile) return
+    try {
+      const { readCmykProfile } = await import('../io/cmyk')
+      this.cmykProfile = await readCmykProfile(Uint8Array.from(atob(b64), c => c.charCodeAt(0)))
+      this.bump()
+    } catch { localStorage.removeItem('pigmento:perfil-cmyk') }
+  }
+
+  /** Prueba de color en pantalla con el perfil CMYK. */
+  async setProofing(on: boolean) {
+    if (on && !this.cmykProfile) { this.status('Primero cargá un perfil CMYK (Vista › Perfil CMYK…).'); return }
+    this.proofing = on
+    if (on) {
+      const { proofLut } = await import('../io/cmyk')
+      this.renderer?.setProof(await proofLut(this.cmykProfile!))
+    } else this.renderer?.setProof(null)
+    this.bump()
+  }
+
+  /** TIFF CMYK con el perfil embebido (sin transparencia: se compone sobre blanco). */
+  async exportCmykTiff() {
+    if (!this.cmykProfile) throw new Error('Primero cargá un perfil CMYK (Vista › Perfil CMYK…).')
+    const { rgbaToCmyk, writeCmykTiff } = await import('../io/cmyk')
+    const rgba = this.renderer!.compositor.readRegion(this.doc.bounds)
+    const cmyk = await rgbaToCmyk(rgba, this.cmykProfile)
+    return new Blob([writeCmykTiff(cmyk, this.doc.width, this.doc.height, this.cmykProfile.bytes) as Uint8Array<ArrayBuffer>], { type: 'image/tiff' })
+  }
+
+  // ---------- sujeto y fondo (modelo en el navegador) ----------
+  private segWorker: Worker | null = null
+  private segId = 0
+
+  /** Máscara del sujeto principal (0..255) a partir de la imagen visible o de la capa activa. */
+  async subjectMask(source: 'composite' | 'layer' = 'composite') {
+    const r = this.doc.bounds, l = this.doc.activeLayer
+    const rgba = source === 'layer' && l?.kind === 'raster' ? l.pixels.readRect(r) : this.renderer!.compositor.readRegion(r)
+    this.segWorker ??= new Worker(new URL('./segment.worker.ts', import.meta.url), { type: 'module' })
+    const w = this.segWorker, id = ++this.segId
+    this.status('Detectando el sujeto…')
+    const mask = await new Promise<Uint8ClampedArray>((resolve, reject) => {
+      const on = (e: MessageEvent<{ id: number; mask?: Uint8ClampedArray; error?: string }>) => {
+        if (e.data.id !== id) return
+        w.removeEventListener('message', on)
+        if (e.data.mask) resolve(e.data.mask); else reject(new Error(e.data.error ?? 'Falló el modelo'))
+      }
+      w.addEventListener('message', on)
+      w.postMessage({ id, rgba, w: r.w, h: r.h }, [rgba.buffer])
+    })
+    this.status('')
+    return maskFromBuffer(mask, r)
+  }
+
+  /** Selección › Sujeto. */
+  async selectSubject() {
+    const m = await this.subjectMask('composite')
+    setSelection(this.doc, isEmptyMask(m) ? null : m, 'Seleccionar sujeto')
+  }
+
+  /** Capa › Quitar fondo: máscara de capa con el sujeto de la capa activa (no destructivo). */
+  async removeBackground() {
+    const l = this.doc.activeLayer
+    if (!l || l.kind !== 'raster') { this.status('Elegí una capa de píxeles.'); return }
+    if (l.mask) { this.status('La capa ya tiene máscara: eliminala primero.'); return }
+    const m = await this.subjectMask('layer')
+    const mask = new TiledSurface(1, 0)
+    for (const [k, t] of m.tiles) mask.tiles.set(k, t)
+    setLayerMask(this.doc, l.id, mask, 'Quitar fondo')
+  }
+
+  // ---------- plugins ----------
+  readonly plugins: LoadedPlugin[] = []
+
+  /** Carga un plugin desde el código de un módulo ES (lo elige el usuario). */
+  async loadPlugin(code: string) {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+    try {
+      const mod = (await import(/* @vite-ignore */ url)) as { default?: unknown }
+      const p = checkPlugin(mod.default)
+      if (this.plugins.some(x => x.id === p.id)) throw new Error(`El plugin «${p.name}» ya está cargado.`)
+      const loaded: LoadedPlugin = { id: p.id, name: p.name, version: p.version, filters: [], menu: [] }
+      await p.activate(makeApi(this, loaded))
+      this.plugins.push(loaded)
+      this.status(`Plugin «${p.name}» ${p.version} cargado.`)
+    } finally { URL.revokeObjectURL(url) }
+  }
+
+  /** Aplica un filtro de plugin sobre lo seleccionado (o toda la capa), como un paso de historial. */
+  async applyPluginFilter(f: PluginFilter) {
+    const t = this.doc.editSurface()
+    if (!t || t.layer.locked) { this.status('No hay qué filtrar en la capa activa.'); return }
+    const sel = this.doc.selection, sb = sel ? contentBounds(sel) : null
+    const r = sb ? intersect(this.doc.bounds, sb) : this.doc.bounds
+    const before = t.surface.readRect(r), c = t.surface.channels
+    const out = await f.run({ w: r.w, h: r.h, c, data: before.slice() })
+    if (out.w !== r.w || out.h !== r.h || out.c !== c || out.data.length !== before.length) throw new Error(`El filtro «${f.label}» devolvió una imagen de otro tamaño.`)
+    const res = out.data
+    if (sel) {
+      const m = sel.readRect(r)
+      for (let i = 0; i < m.length; i++) for (let ch = 0; ch < c; ch++) { const j = i * c + ch; res[j] = before[j]! + (res[j]! - before[j]!) * (m[i]! / 255) }
+    }
+    const rec = new TileRecorder()
+    t.surface.writeRect(r, res, rec, false)
+    this.doc.emit({ tiles: [...(rec.entries.get(t.surface)?.keys() ?? [])] })
+    commitPixels(this.doc, f.label, rec)
+  }
 
   // ---------- acciones grabables y lotes ----------
   macros: Macro[] = loadMacros()
@@ -661,6 +804,7 @@ export class Editor {
     this.overlay = ov
     this.renderer = new Renderer(gl, this.doc)
     this.renderer.fx = this.fx.get
+    void this.restoreCmykProfile()
     this.renderer.onFrame = () => this.requestOverlay()
     const ro = new ResizeObserver(() => {
       const r = host.getBoundingClientRect()

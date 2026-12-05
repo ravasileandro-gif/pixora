@@ -3,13 +3,14 @@ import type { BackgroundFill, Editor } from '../app/editor'
 import { Autosave } from '../io/autosave'
 import type { ExportType } from '../io/image'
 import { FILTERS, type FilterName } from '../filters'
-import { MENUS, type DialogReq, type UiApi } from './actions'
+import { MENUS, pluginsMenu, type DialogReq, type UiApi } from './actions'
 import { PropertiesPanel } from './Properties'
 import { Dialog, field, primary, secondary } from './Dialog'
 import { BrushPanel, HistoryPanel, LayersPanel, OptionsBar, StatusBar, Toolbar } from './Panels'
 import { DEFAULT_LAYOUT, Dock, useDockLayout } from './Dock'
 import { ActionsPanel, BatchDialog, CanvasSizeDialog, GuideDialog, ImageSizeDialog } from './Phase4'
 import { RulerFrame } from './Rulers'
+import { RawDialog } from './Phase5'
 import { installShortcuts } from './shortcuts'
 import { EditorContext, downloadBlob, fromHex, toHex, useEditor } from './store'
 import type { EffectSpec } from '../core/document'
@@ -29,6 +30,8 @@ function Shell() {
   const host = useRef<HTMLDivElement>(null)
   const openInput = useRef<HTMLInputElement>(null)
   const layerInput = useRef<HTMLInputElement>(null)
+  const pluginInput = useRef<HTMLInputElement>(null)
+  const iccInput = useRef<HTMLInputElement>(null)
   const [dialog, setDialog] = useState<DialogName>(null)
   const [recoverDate, setRecoverDate] = useState<Date | null>(null)
   const dialogRef = useRef<DialogName>(null)
@@ -45,7 +48,10 @@ function Shell() {
       dockRef.current.set(l)
     },
     resetPanels: () => dockRef.current.set(structuredClone(DEFAULT_LAYOUT)),
-    pickFile: kind => (kind === 'open' ? openInput : layerInput).current?.click(),
+    pickFile: kind => ({ open: openInput, layer: layerInput, plugin: pluginInput, icc: iccInput })[kind].current?.click(),
+    exportCmyk: async () => {
+      try { downloadBlob(await ed.exportCmykTiff(), ed.fileName + '-cmyk.tif'); ed.status('TIFF CMYK exportado.') } catch (e) { ed.status((e as Error).message) }
+    },
     saveProject: async () => {
       const blob = await ed.saveProjectBlob()
       downloadBlob(blob, ed.fileName + '.pigmento')
@@ -84,7 +90,19 @@ function Shell() {
         }} />
       </div>
       <StatusBar />
-      <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pigmento,.psd" data-testid="abrir" onChange={onFile('open')} />
+      <input ref={openInput} type="file" hidden accept="image/png,image/jpeg,image/webp,.pigmento,.psd,.dng,.cr2,.cr3,.nef,.arw,.orf,.rw2,.raf,.pef,.srw" data-testid="abrir" onChange={onFile('open')} />
+      <input ref={iccInput} type="file" hidden accept=".icc,.icm" data-testid="cargar-icc" onChange={async e => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        if (!f) return
+        try { await ed.setCmykProfile(new Uint8Array(await f.arrayBuffer())) } catch (err) { ed.status('Perfil no válido: ' + (err as Error).message) }
+      }} />
+      <input ref={pluginInput} type="file" hidden accept=".js,.mjs,text/javascript" data-testid="cargar-plugin" onChange={async e => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        if (!f) return
+        try { await ed.loadPlugin(await f.text()) } catch (err) { ed.status('No se pudo cargar el plugin: ' + (err as Error).message) }
+      }} />
       <input ref={layerInput} type="file" hidden accept="image/png,image/jpeg,image/webp" data-testid="importar-capa" onChange={onFile('layer')} />
       {dialog === 'new' && <NewDialog onClose={() => setDialog(null)} />}
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}
@@ -94,7 +112,15 @@ function Shell() {
       {dialog === 'canvasSize' && <CanvasSizeDialog onClose={() => setDialog(null)} />}
       {dialog === 'guide' && <GuideDialog onClose={() => setDialog(null)} />}
       {dialog === 'batch' && <BatchDialog onClose={() => setDialog(null)} />}
+      {dialog === 'plugin' && (
+        <Dialog title="Cargar plugin" onClose={() => setDialog(null)}>
+          <p className="mb-2">Un plugin es un archivo JavaScript que corre con los mismos permisos que Pigmento: puede leer y cambiar tus documentos. Cargá solo plugins de fuentes en las que confíes.</p>
+          <p className="mb-3 text-neutral-400">Cómo escribir uno: PLUGINS.md. Ejemplo: plugins/invertir-colores.js.</p>
+          <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => setDialog(null)}>Cancelar</button><button type="button" className={primary} onClick={() => { setDialog(null); ui.pickFile('plugin') }}>Elegir archivo…</button></div>
+        </Dialog>
+      )}
       {ed.psdReport && <PsdReportDialog />}
+      {ed.rawPending && <RawDialog />}
       {typeof dialog === 'object' && dialog && 'filter' in dialog && <FilterDialog name={dialog.filter} onClose={() => setDialog(null)} />}
       {typeof dialog === 'object' && dialog && 'modify' in dialog && <ModifyDialog kind={dialog.modify} onClose={() => setDialog(null)} />}
     </div>
@@ -115,7 +141,7 @@ function MenuBar({ ui }: { ui: UiApi }) {
       <img src="/logo.svg" alt="" className="mr-2 h-5 w-5" />
       <span className="mr-3 font-semibold tracking-wide text-white">Pigmento</span>
       <nav aria-label="Menú principal" className="flex">
-        {MENUS.map(m => (
+        {[...MENUS, pluginsMenu(ed)].map(m => (
           <div key={m.label} className="relative" onPointerDown={e => e.stopPropagation()}>
             <button type="button" aria-haspopup="menu" aria-expanded={open === m.label}
               onClick={() => setOpen(open === m.label ? null : m.label)} onMouseEnter={() => open && setOpen(m.label)}

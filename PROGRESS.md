@@ -147,3 +147,34 @@ Capturas: `docs/capturas/fase-4-*.png`.
 
 **Rendimiento:** pincel p50 6,9 · p95 7,1 ms (máx 174 ms, un pico); pincel 300 px p95 7,1 ms; deshacer 25 ms;
 zoom/paneo p95 7,1 ms; abrir 2,2 s.
+
+## Fase 5 — Utilidades extendidas ⚠️ parcial (2026-12-05)
+
+**Funciona** (con test de punta a punta):
+
+- **CMYK con perfiles ICC** (LittleCMS en WASM): Vista › Perfil CMYK… (el usuario carga su `.icc`, se valida que sea
+  CMYK y se recuerda), **prueba de color en pantalla** (LUT 3D de 33³ en el shader, sRGB → CMYK → sRGB,
+  colorimétrico relativo con compensación de punto negro) y **Archivo › Exportar CMYK (TIFF)** con el perfil
+  embebido. Probado con `RSWOP.icm` de Windows (no se distribuye con la app).
+- **Revelado RAW** (LibRaw en WASM, en su propio worker): abrir DNG/CR2/CR3/NEF/ARW/ORF/RW2/RAF/PEF/SRW con un
+  diálogo de revelado (balance de blancos de cámara/automático, exposición en EV, brillo, altas luces, sin brillo
+  automático, media resolución) y vista previa. Probado con un DNG generado por el test (no hay RAW de cámara real
+  en el equipo).
+- **Seleccionar sujeto** (Selección › Sujeto) y **Quitar fondo** (Capa › Quitar fondo, como máscara de capa, no
+  destructivo) con el modelo U²-Netp en onnxruntime-web, en un worker. La imagen no sale del equipo.
+- **API de plugins** documentada (`PLUGINS.md`) con plugin de ejemplo (`plugins/invertir-colores.js`): filtros,
+  comandos de menú y herramientas; los filtros de plugin respetan la selección y se deshacen.
+
+**No incluido: documentos de 16 bits.** Ver PENDIENTES.md (motivo y plan).
+
+Dependencias nuevas (licencia · última publicación · por qué):
+
+| Paquete / archivo | Licencia | Notas |
+|---|---|---|
+| lcms-wasm 1.0.5 | MIT (LittleCMS: MIT) | 2025-01; estable. Requisito: CMYK con ICC. Se carga solo al usarlo. |
+| libraw-wasm 1.6.0 | ISC (LibRaw: LGPL-2.1 o CDDL-1.0) | 2026-07. Requisito: RAW en WASM. Va en su propio worker y `.wasm` aparte (enlace dinámico). Se descartaron `dcraw` (GPL-2.0) y `libraw.js` (sin mantenimiento desde 2023). |
+| onnxruntime-web 1.31 | MIT | 2026-11. Inferencia del modelo. Se usa la variante WASM sin hilos (no exige aislamiento de origen); su `.wasm` se copia a `public/ort/` al instalar (`scripts/copiar-ort.mjs`) para funcionar sin conexión. |
+| `public/models/u2netp.onnx` (4,57 MB) | Apache-2.0 (U²-Net, Qin et al.) | Descargado de las *releases* públicas de rembg en GitHub. Se descartaron RMBG-1.4 (no comercial) y @imgly/background-removal (AGPL). |
+
+**Verificado:** lint, typecheck, 35 unitarios, build, e2e: 68 en Edge, 68 en Chrome, 68 en Firefox (204).
+Capturas: `docs/capturas/fase-5-*.png`.

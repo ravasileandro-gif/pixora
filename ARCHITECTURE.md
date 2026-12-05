@@ -226,3 +226,18 @@ se ataca con el compuesto progresivo. Estos números se vuelven a medir con el m
   «debajo + capa + encima» en un acumulador propio y lo funde con el modo y la opacidad de la capa.
 - **PSD** (`io/psd.ts`): ag-psd con `useImageData` (sin premultiplicar). Cada pérdida se acumula en un informe que la
   UI muestra; detalle en `COMPATIBILIDAD_PSD.md`.
+
+## Ajustes al implementar (Fases 4 y 5)
+
+- **Lienzo** (`core/canvas.ts`): `replaceDocData` es el único camino para recortar, tamaño de lienzo/imagen y
+  acoplar: guarda antes/después de píxeles, máscaras, texto, forma, selección, guías y tamaño en un paso.
+- **Paneles** (`ui/Dock.tsx`): orden/ocultos/plegados/ancho en localStorage; `Panel` toma los controles del dock
+  por contexto. Las reglas no cambian la estructura del DOM al ocultarse (el lienzo no se vuelve a montar).
+- **Acciones** (`app/macros.ts`): pasos de alto nivel (no trazos), validados al importar; lotes reproducen la
+  acción sobre cada archivo y restauran el documento abierto.
+- **Carga diferida**: ag-psd, LittleCMS, LibRaw y onnxruntime se importan solo al usarse (chunks aparte).
+- **CMYK**: la prueba de color es una LUT 3D (RGB8, 33³) aplicada en `TILE_FS` sobre el color despremultiplicado.
+- **Sujeto/fondo**: `app/segment.worker.ts` (U²-Netp 320×320, normalización ImageNet, salida min-max, reescalado
+  bilineal). **RAW**: `io/raw.ts` delega en el worker de libraw-wasm (excluido del pre-empaquetado de Vite).
+- **Plugins** (`app/plugins.ts`): módulo ES cargado desde un Blob URL; API mínima con escrituras siempre por el
+  historial.

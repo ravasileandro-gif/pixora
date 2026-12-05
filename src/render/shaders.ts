@@ -192,9 +192,20 @@ export const TILE_FS = `#version 300 es
 precision highp float;
 in vec2 v;
 out vec4 o;
+precision highp sampler3D;
 uniform sampler2D uTex;
+uniform sampler3D uLut;   // prueba de color CMYK: sRGB → perfil → sRGB, 33³
+uniform bool uProof;
 uniform vec2 uUV;
-void main() { o = texture(uTex, v * uUV); }`
+void main() {
+  vec4 c = texture(uTex, v * uUV);
+  if (uProof && c.a > 0.) {
+    vec3 rgb = clamp(c.rgb / c.a, 0., 1.);
+    rgb = texture(uLut, rgb * (32. / 33.) + .5 / 33.).rgb;
+    c = vec4(rgb * c.a, c.a);
+  }
+  o = c;
+}`
 
 /** Hormigas de la selección: borde de la máscara (umbral 50 %) a resolución de pantalla, animado. */
 export const ANTS_FS = `#version 300 es

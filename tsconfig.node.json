@@ -21,12 +21,14 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": [
-      "node"
+      "node",
+      "vite/client"
     ]
   },
   "include": [
     "e2e",
     "vite.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "src/types"
   ]
 }

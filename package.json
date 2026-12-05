@@ -10,10 +10,14 @@
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "postinstall": "node scripts/copiar-ort.mjs"
   },
   "dependencies": {
     "ag-psd": "^34.2.4",
+    "lcms-wasm": "^1.0.5",
+    "libraw-wasm": "^1.6.0",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

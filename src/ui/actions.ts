@@ -2,11 +2,12 @@ import type { Editor } from '../app/editor'
 import { ADJUSTMENT_LABELS, type AdjustmentType } from '../core/adjust'
 import { FILTERS, type FilterName } from '../filters'
 
-export type DialogReq = 'new' | 'export' | 'style' | 'psd-report' | 'imageSize' | 'canvasSize' | 'guide' | 'batch' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
+export type DialogReq = 'new' | 'export' | 'style' | 'psd-report' | 'imageSize' | 'canvasSize' | 'guide' | 'batch' | 'plugin' | { filter: FilterName } | { modify: 'expand' | 'contract' | 'feather' }
 
 export interface UiApi {
   openDialog(d: DialogReq): void
-  pickFile(kind: 'open' | 'layer'): void
+  pickFile(kind: 'open' | 'layer' | 'plugin' | 'icc'): void
+  exportCmyk(): void
   saveProject(): void
   exportPsd(): void
   togglePanel(id: string): void
@@ -34,6 +35,7 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('save', 'Guardar proyecto (.pigmento)', ['Ctrl+S'], (_e, ui) => ui.saveProject()),
       a('export', 'Exportar imagen…', ['Ctrl+Shift+E'], (_e, ui) => ui.openDialog('export')),
       a('export-psd', 'Exportar PSD', undefined, (_e, ui) => ui.exportPsd()),
+      a('export-cmyk', 'Exportar CMYK (TIFF)', undefined, (_e, ui) => ui.exportCmyk(), e => !!e.cmykProfile),
       '-',
       a('batch', 'Procesar por lotes…', undefined, (_e, ui) => ui.openDialog('batch')),
     ],
@@ -73,6 +75,7 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('mask-hide', 'Máscara: ocultar todo', undefined, e => e.addMask('hide'), e => !!e.doc.activeLayer && !e.doc.activeLayer.mask),
       a('mask-sel', 'Máscara desde la selección', undefined, e => e.addMask('selection'), e => !!e.doc.selection && !!e.doc.activeLayer && !e.doc.activeLayer.mask),
       a('mask-apply', 'Aplicar máscara', undefined, e => e.applyMask(), e => e.doc.activeLayer?.kind === 'raster' && !!e.doc.activeLayer.mask),
+      a('remove-bg', 'Quitar fondo', undefined, e => { e.removeBackground().catch(err => e.status('No se pudo quitar el fondo: ' + (err as Error).message)) }, e => e.doc.activeLayer?.kind === 'raster' && !e.doc.activeLayer.mask),
       a('mask-del', 'Eliminar máscara', undefined, e => e.deleteMask(), e => !!e.doc.activeLayer?.mask),
       '-',
       ...(Object.keys(ADJUSTMENT_LABELS) as AdjustmentType[]).map(t => a('adj-' + t, 'Ajuste: ' + ADJUSTMENT_LABELS[t], undefined, e => e.newAdjustment(t))),
@@ -86,6 +89,7 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('select-all', 'Todo', ['Ctrl+A'], e => e.selectAll()),
       a('deselect', 'Deseleccionar', ['Ctrl+D'], e => e.deselect(), e => !!e.doc.selection),
       a('invert', 'Invertir', ['Ctrl+Shift+I'], e => e.invertSelection(), e => !!e.doc.selection),
+      a('subject', 'Sujeto', undefined, e => { e.selectSubject().catch(err => e.status('No se pudo detectar el sujeto: ' + (err as Error).message)) }),
       '-',
       a('expand', 'Expandir…', undefined, (_e, ui) => ui.openDialog({ modify: 'expand' }), e => !!e.doc.selection),
       a('contract', 'Contraer…', undefined, (_e, ui) => ui.openDialog({ modify: 'contract' }), e => !!e.doc.selection),
@@ -105,6 +109,9 @@ export const MENUS: { label: string; items: (Action | '-')[] }[] = [
       a('rulers', 'Mostrar/ocultar reglas', ['Ctrl+R'], e => e.toggleView('showRulers')),
       a('guides', 'Mostrar/ocultar guías', ['Ctrl+;'], e => e.toggleView('showGuides')),
       a('snap', 'Activar/desactivar ajuste magnético', ['Ctrl+Shift+;'], e => e.toggleView('snapping')),
+      a('icc', 'Perfil CMYK…', undefined, (_e, ui) => ui.pickFile('icc')),
+      a('proof', 'Prueba de color CMYK (activar/desactivar)', undefined, e => { void e.setProofing(!e.proofing) }, e => !!e.cmykProfile),
+      '-',
       a('guide-new', 'Nueva guía…', undefined, (_e, ui) => ui.openDialog('guide')),
       a('guide-clear', 'Borrar guías', undefined, e => e.clearGuides(), e => e.doc.guides.x.length + e.doc.guides.y.length > 0),
     ],
@@ -132,4 +139,15 @@ export function matches(spec: string, e: KeyboardEvent) {
   if (k.toUpperCase() !== key.toUpperCase() && !(code && e.code === code)) return false
   // Mayús solo cuenta en letras y teclas con nombre: en símbolos cambia el carácter (= / +)
   return key.length > 1 || /^[A-Z]$/i.test(key) ? e.shiftKey === want.shift : true
+}
+
+/** Menú Plugins: cargar y lo que registraron los plugins cargados. */
+export function pluginsMenu(ed: Editor): { label: string; items: (Action | '-')[] } {
+  const items: (Action | '-')[] = [a('plugin-load', 'Cargar plugin…', undefined, (_e, ui) => ui.openDialog('plugin'))]
+  for (const p of ed.plugins) {
+    items.push('-')
+    for (const f of p.filters) items.push(a('pf-' + p.id + '-' + f.id, f.label, undefined, e => { e.applyPluginFilter(f).catch(err => e.status((err as Error).message)) }, e => !!e.doc.editSurface()))
+    for (const [i, m] of p.menu.entries()) items.push(a('pm-' + p.id + '-' + i, m.label, undefined, e => { Promise.resolve(m.run()).catch(err => e.status((err as Error).message)) }))
+  }
+  return { label: 'Plugins', items }
 }
