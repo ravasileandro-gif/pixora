@@ -13,7 +13,7 @@ Editor de imágenes por capas 100 % en el navegador. Fases 0 a 6 completadas, co
 | Build de producción | ✅ |
 | Tests de punta a punta (Playwright, navegador real) | ✅ 204/204: 68 en Edge, 68 en Chrome, 68 en Firefox |
 | PWA construida, sin conexión | ✅ 3/3 (Edge, Chrome, Firefox): manifiesto e íconos, precache, recarga offline con filtros, modelo de sujeto y RAW |
-| Capturas | `docs/capturas/` (36 archivos, una o más por fase) |
+| Capturas | `docs/capturas/` (22 archivos, una o más por fase) |
 
 Cada herramienta tiene al menos un test de flujo que verifica píxeles y deshacer (las que no modifican el
 documento, como Mano, Zoom y Cuentagotas, verifican que no dejan historial).
